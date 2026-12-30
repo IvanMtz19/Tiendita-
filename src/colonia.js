@@ -1012,6 +1012,7 @@ export function createColonia(scene) {
     ambulanteGroup,
     tianguisGroup,
     tianguisStalls,
+    strollers,
     secretsData,
     syncSecrets,
     updateColonia,

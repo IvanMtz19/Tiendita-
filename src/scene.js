@@ -231,6 +231,23 @@ export function createTienditaScene(canvas) {
     shutterRoll.position.y = isOpen ? 2.18 : 2.12;
   }
 
+  function setAltarCandlesLit(lit) {
+    (altar.userData.flames || []).forEach((f) => {
+      f.visible = lit;
+    });
+    if (altar.userData.altarLight) {
+      altar.userData.altarLight.intensity = lit ? 1.8 : 0.15;
+    }
+  }
+
+  function setMaquinitaJammed(jammed, elapsed = 0) {
+    if (!maquinitaGroup.visible) return;
+    cabScreen.material.color.setHex(
+      jammed ? (Math.floor(elapsed * 5) % 2 === 0 ? 0xff6b2b : 0xf5c542) : 0x4be374
+    );
+    maquinitaGroup.rotation.z = jammed ? Math.sin(elapsed * 14) * 0.03 : 0;
+  }
+
   // --- FACADE & VENTANILLA (z = 0) ---
   // Lower exterior tiled wall below window
   const lowerFacade = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.96, 0.22), tileMat);
@@ -246,12 +263,14 @@ export function createTienditaScene(canvas) {
   const shutterRoll = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.28, 0.24), shutterMat);
   shutterRoll.position.set(0, 2.18, -0.02);
   shutterRoll.castShadow = true;
+  shutterRoll.userData.action = 'toggle_open';
   exteriorRoot.add(shutterRoll);
 
   // Full metal shutter curtain that drops down when shop is closed
   const closedShutter = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.18, 0.08), shutterMat);
   closedShutter.position.set(0, 1.56, -0.02);
   closedShutter.visible = false;
+  closedShutter.userData.action = 'toggle_open';
   exteriorRoot.add(closedShutter);
 
   // Side facade pillars
@@ -1175,6 +1194,9 @@ export function createTienditaScene(canvas) {
     camera,
     chicles,
     signMesh,
+    shutterRoll,
+    closedShutter,
+    maquinitaGroup,
     basculaGroup,
     pinataGroup,
     rogueDog,
@@ -1192,6 +1214,8 @@ export function createTienditaScene(canvas) {
     getPointerPlaneHit,
     setSobrinoVisible,
     setShopOpenVisual,
+    setAltarCandlesLit,
+    setMaquinitaJammed,
     setCameraMode,
     getCameraMode,
     getNearbyStore,

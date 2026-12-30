@@ -124,7 +124,11 @@ const {
   exteriorRoot,
   camera,
   signMesh,
+  shutterRoll,
+  closedShutter,
+  maquinitaGroup,
   basculaGroup,
+  altar,
   pinataGroup,
   rogueDog,
   colonia,
@@ -139,6 +143,8 @@ const {
   getPointerPlaneHit,
   setSobrinoVisible,
   setShopOpenVisual,
+  setAltarCandlesLit,
+  setMaquinitaJammed,
   setCameraMode,
   getCameraMode,
   getNearbyStore,
@@ -1540,6 +1546,65 @@ function raycastAndDispatch(ndcX, ndcY) {
     }
   }
 
+  // Interactive 3D Maquinita unjam
+  if (maquinitaJammed && maquinitaGroup.visible) {
+    const mHits = raycaster.intersectObject(maquinitaGroup, true);
+    if (mHits.length > 0) {
+      maquinitaJammed = false;
+      gameState.pesos += 18;
+      saveGameState(gameState);
+      updateHUD();
+      playCoinSound();
+      spawnCoinBurst(maquinitaGroup.position);
+      triggerFloatingGain('¡Maquinita! +$18', '#ffd859');
+      hintTextEl.textContent = '¡Destrabaste la maquinita! Cayeron +$18 en monedas.';
+      return true;
+    }
+  }
+
+  // Interactive 3D Altar relight candles
+  if (altarCandlesOut && altar.visible) {
+    const aHits = raycaster.intersectObject(altar, true);
+    if (aHits.length > 0) {
+      altarCandlesOut = false;
+      setAltarCandlesLit(true);
+      gameState.pesos += 6;
+      gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
+      saveGameState(gameState);
+      updateHUD();
+      playCoinSound();
+      triggerFloatingGain('¡Veladoras! +$6', '#ffd859');
+      hintTextEl.textContent = '¡Prendiste las veladoras del altar! +$6 y +2% Rep.';
+      return true;
+    }
+  }
+
+  // Interactive 3D passing pedestrian fiado collection
+  const pendingKeys = Object.keys(pendingPaybacks);
+  if (pendingKeys.length > 0) {
+    const strollerMeshes = colonia.strollers.map((s) => s.mesh);
+    const stHits = raycaster.intersectObjects(strollerMeshes, true);
+    if (stHits.length > 0) {
+      const debtKey = pendingKeys[0];
+      const amount = pendingPaybacks[debtKey];
+      delete pendingPaybacks[debtKey];
+      gameState.pesos += amount;
+      saveGameState(gameState);
+      updateHUD();
+      playCoinSound();
+      triggerFloatingGain(`¡Cobrado! +$${amount}`, '#4be374');
+      hintTextEl.textContent = `¡Le gritaste al que te debía y pasó a pagar +$${amount}!`;
+      return true;
+    }
+  }
+
+  // Interactive 3D metal shutter (cortina metálica)
+  const shutterHits = raycaster.intersectObjects([shutterRoll, closedShutter], false);
+  if (shutterHits.length > 0) {
+    toggleShopOpen();
+    return true;
+  }
+
   if (getCameraMode() !== 'counter') return false;
 
   // In Organize Mode, select furniture/product instead of dispatching
@@ -1928,6 +1993,10 @@ function updateVecino(dt, elapsed) {
 
 const clock = new THREE.Clock();
 let maquinitaTimer = 6.0;
+let maquinitaJamTimer = 24.0;
+let maquinitaJammed = false;
+let altarBlowTimer = 36.0;
+let altarCandlesOut = false;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1935,13 +2004,32 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   const isBlackout = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
-  if (gameState.upgrades.includes('maquinita') && !isBlackout) {
-    maquinitaTimer -= dt;
-    if (maquinitaTimer <= 0) {
-      maquinitaTimer = 6.0;
-      gameState.pesos += 4;
-      saveGameState(gameState);
-      pesosDisplay.textContent = `$${gameState.pesos}`;
+  if (gameState.upgrades.includes('maquinita') && !isBlackout && !inStartMenu) {
+    if (!maquinitaJammed) {
+      maquinitaTimer -= dt;
+      if (maquinitaTimer <= 0) {
+        maquinitaTimer = 6.0;
+        gameState.pesos += 4;
+        saveGameState(gameState);
+        pesosDisplay.textContent = `$${gameState.pesos}`;
+      }
+      maquinitaJamTimer -= dt;
+      if (maquinitaJamTimer <= 0) {
+        maquinitaJammed = true;
+        maquinitaJamTimer = 26 + Math.random() * 14;
+        hintTextEl.textContent = '¡Se atoró la maquinita afuera! Tócala para destrabar monedas (+$18).';
+      }
+    }
+    setMaquinitaJammed(maquinitaJammed, elapsed);
+  }
+
+  if (!inStartMenu && !altarCandlesOut) {
+    altarBlowTimer -= dt;
+    if (altarBlowTimer <= 0) {
+      altarCandlesOut = true;
+      altarBlowTimer = 40 + Math.random() * 20;
+      setAltarCandlesLit(false);
+      hintTextEl.textContent = 'Se apagaron las veladoras del altar. ¡Toca el altar para prenderlas!';
     }
   }
 
