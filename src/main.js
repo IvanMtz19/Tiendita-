@@ -193,9 +193,9 @@ window.addEventListener('orientationchange', syncAutoLandscape);
 syncAutoLandscape();
 updateHUD();
 
-// Unlock Web Audio + HTMLAudioElement MP3s + background music on user gesture
-['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => {
-  window.addEventListener(ev, () => unlockAudio());
+// Unlock Web Audio + background music + queued first speech on user gesture
+['touchstart', 'pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => {
+  window.addEventListener(ev, () => unlockAudio(), { passive: true });
 });
 
 // 3D Coin burst animation on sale
@@ -975,35 +975,45 @@ function spawnNextVecino() {
   if (gameState.upgrades.includes('perro_guardian')) thiefChance *= 0.6;
   const isThief = (gameState.stock[requestedProduct.id] || 0) > 0 && Math.random() < thiefChance;
 
+  // Decide fiado up front so we can preload the exact voice line while walking
+  const fiadoMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.fiadoMultiplier : 1.0;
+  const stockNow = gameState.stock[requestedProduct.id] || 0;
+  const paybackNow = pendingPaybacks[neighbor.id] || 0;
+  const willAskFiado = !isThief && stockNow > 0 && paybackNow <= 0 && Math.random() < neighbor.fiadoChance * fiadoMult;
+
   activeVecino = {
     mesh,
     neighbor,
     product: requestedProduct,
     walkTime: 0,
-    isFiado: false,
+    isFiado: willAskFiado,
     isThief,
     sneakTimer: 4.5,
     stolenQty: 0,
-    paybackAmount: pendingPaybacks[neighbor.id] || 0,
+    paybackAmount: paybackNow,
     patience: 1.0,
     patienceRate,
     mood: 'calm',
     preloadedOrder: null,
+    preloadedThanks: null,
   };
 
-  // Pre-fetch the neighbor's opening line while they walk up to the window
+  // Pre-fetch the exact opening line while neighbor walks up to the window
   const { level } = getShopGrowthInfo(gameState);
-  const stock = gameState.stock[requestedProduct.id] || 0;
   let preCat = level >= 3 && Math.random() < 0.45 ? 'shopGrown' : 'normal';
-  if (stock <= 0) preCat = 'missingProduct';
-  if (!isThief && stock > 0 && activeVecino.paybackAmount <= 0) {
+  if (stockNow <= 0) preCat = 'missingProduct';
+  else if (paybackNow > 0) preCat = 'fiadoPayback';
+  else if (willAskFiado) preCat = 'fiadoAsk';
+
+  if (!isThief) {
     const preD = chooseDialogue(neighbor, preCat, requestedProduct);
     activeVecino.preloadedOrder = preD;
     preloadVoice(preD.text, neighbor.id);
-    // Also warm up their thanks line in background
-    const preThanks = chooseDialogue(neighbor, 'thanks', requestedProduct);
-    activeVecino.preloadedThanks = preThanks;
-    preloadVoice(preThanks.text, neighbor.id);
+    if (!willAskFiado && stockNow > 0) {
+      const preThanks = chooseDialogue(neighbor, 'thanks', requestedProduct);
+      activeVecino.preloadedThanks = preThanks;
+      preloadVoice(preThanks.text, neighbor.id);
+    }
   }
 
   vecinoState = 'ARRIVING';
@@ -1076,7 +1086,7 @@ function startNeighborOrder() {
       return;
     }
 
-    const d = chooseDialogue(neighbor, 'fiadoPayback', product);
+    const d = activeVecino.preloadedOrder || chooseDialogue(neighbor, 'fiadoPayback', product);
     showSpeech(neighbor, d.text, false, false, d.voiceKey);
     vecinoState = 'ORDERING';
     sobrinoTimer = SOBRINO_INTERVAL_SEC;
@@ -1084,7 +1094,7 @@ function startNeighborOrder() {
   }
 
   if (stock <= 0) {
-    const d = chooseDialogue(neighbor, 'missingProduct', product);
+    const d = activeVecino.preloadedOrder || chooseDialogue(neighbor, 'missingProduct', product);
     showSpeech(neighbor, d.text, false, false, d.voiceKey);
     vecinoState = 'LEAVING';
     stateTimer = 1.9;
@@ -1092,11 +1102,8 @@ function startNeighborOrder() {
     return;
   }
 
-  // Decide if neighbor asks for fiado
-  const fiadoMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.fiadoMultiplier : 1.0;
-  if (Math.random() < neighbor.fiadoChance * fiadoMult) {
-    activeVecino.isFiado = true;
-    const d = chooseDialogue(neighbor, 'fiadoAsk', product);
+  if (activeVecino.isFiado) {
+    const d = activeVecino.preloadedOrder || chooseDialogue(neighbor, 'fiadoAsk', product);
     showSpeech(neighbor, d.text, true, false, d.voiceKey);
     vecinoState = 'FIADO_WAIT';
     hintTextEl.textContent = `${neighbor.name} pide fiado (${product.name}). ¿Aceptas o rechazas?`;

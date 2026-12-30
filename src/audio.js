@@ -101,14 +101,20 @@ export function startBackgroundMusic() {
 export function unlockAudio() {
   const ctx = getCtx();
   if (musicEnabled) startBackgroundMusic();
-  if (pendingSpeech && ctx) {
-    const { text, neighborId } = pendingSpeech;
-    pendingSpeech = null;
-    if (ctx.state === 'running') {
+  if (!ctx) return;
+
+  const flushPending = () => {
+    if (pendingSpeech && ctx.state === 'running') {
+      const { text, neighborId } = pendingSpeech;
+      pendingSpeech = null;
       speakDialogue(text, neighborId);
-    } else {
-      ctx.resume().then(() => speakDialogue(text, neighborId)).catch(() => {});
     }
+  };
+
+  if (ctx.state === 'running') {
+    flushPending();
+  } else {
+    ctx.resume().then(flushPending).catch(() => {});
   }
 }
 

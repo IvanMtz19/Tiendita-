@@ -1,15 +1,15 @@
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 const NPC_VOICES = {
-  chismosa: { voice: 'es-MX-DaliaNeural', pitch: '+8Hz', rate: '1.08' },
-  enfermera: { voice: 'es-CO-SalomeNeural', pitch: '+0Hz', rate: '1.02' },
-  estudiante: { voice: 'es-CL-CatalinaNeural', pitch: '+6Hz', rate: '1.1' },
-  fiador: { voice: 'es-MX-JorgeNeural', pitch: '-10Hz', rate: '0.94' },
+  chismosa: { voice: 'es-MX-DaliaNeural', pitch: '+10Hz', rate: '1.08' },
+  enfermera: { voice: 'es-MX-DaliaNeural', pitch: '+0Hz', rate: '1.0' },
+  estudiante: { voice: 'es-MX-DaliaNeural', pitch: '+16Hz', rate: '1.12' },
+  fiador: { voice: 'es-MX-JorgeNeural', pitch: '-12Hz', rate: '0.94' },
   godin: { voice: 'es-MX-JorgeNeural', pitch: '+4Hz', rate: '1.16' },
-  mecanico: { voice: 'es-CO-GonzaloNeural', pitch: '-8Hz', rate: '0.98' },
-  nini: { voice: 'es-MX-JorgeNeural', pitch: '+10Hz', rate: '1.12' },
-  taxista: { voice: 'es-CL-LorenzoNeural', pitch: '-4Hz', rate: '1.0' },
-  panadero: { voice: 'es-MX-JorgeNeural', pitch: '-14Hz', rate: '0.9' },
+  mecanico: { voice: 'es-MX-JorgeNeural', pitch: '-8Hz', rate: '0.98' },
+  nini: { voice: 'es-MX-JorgeNeural', pitch: '+12Hz', rate: '1.12' },
+  taxista: { voice: 'es-MX-JorgeNeural', pitch: '-4Hz', rate: '1.02' },
+  panadero: { voice: 'es-MX-JorgeNeural', pitch: '-16Hz', rate: '0.9' },
 };
 
 export default async function handler(req, res) {

@@ -27,6 +27,10 @@ export const NEIGHBORS = [
           spicy: '¡Está bien cabrón el calor, veci! Pásame {prod} rápido antes de que cierres.',
           clean: '¡Hace muchísimo calor hoy! Pásame {prod} rápido, por favor.',
         },
+        {
+          spicy: '¡Aguas con los rateros, manito! Me contaron que andan bravos. Dame {prod}.',
+          clean: '¡Ten cuidado en la calle, vecino! Dame {prod}, por favor.',
+        },
       ],
       shopGrown: [
         {
@@ -97,6 +101,10 @@ export const NEIGHBORS = [
           spicy: 'No manches, qué buena noche. Échame {prod}, aquí está tu billete.',
           clean: 'Buenas noches, vecino. Échame {prod}, aquí tienes.',
         },
+        {
+          spicy: '¡Simón, mi compa! Hoy sí vengo al tiro con la lana. Dame {prod}.',
+          clean: '¡Buenas! Hoy sí traigo efectivo para {prod}.',
+        },
       ],
       shopGrown: [
         {
@@ -157,6 +165,10 @@ export const NEIGHBORS = [
           spicy: 'En El Óxido 24 hay una pinche fila enorme. Pásame {prod} de volada.',
           clean: 'En El Óxido 24 hay muchísima fila. Pásame {prod} de volada, por favor.',
         },
+        {
+          spicy: '¡Ponte las pilas, carnal! El jefe anda bien intenso hoy. Échame {prod}.',
+          clean: '¡Por favor apúrate, que tengo junta! Échame {prod}.',
+        },
       ],
       shopGrown: [
         {
@@ -212,6 +224,10 @@ export const NEIGHBORS = [
         {
           spicy: '¡Está bien cabrón el calor allá abajo del carro! Échame {prod}.',
           clean: '¡Está pesadísimo el calor en el taller! Échame {prod}.',
+        },
+        {
+          spicy: '¡Qué tranza, jefe! Acabo de sacar una chamba perrona. Dame {prod}.',
+          clean: '¡Qué tal, jefe! Acabo de terminar un trabajo. Dame {prod}, porfa.',
         },
       ],
       shopGrown: [
@@ -324,6 +340,10 @@ export const NEIGHBORS = [
         {
           spicy: 'No manches, ¿a poco ya subió {prod}? Todo sube menos el sueldo.',
           clean: '¿En serio ya subió {prod}? Bueno, dámelo pues.',
+        },
+        {
+          spicy: '¡Cámara, mi tiendero! Échame {prod} pa cotorrear un rato.',
+          clean: '¡Hola, vecino! Échame {prod} para pasar el rato.',
         },
       ],
       shopGrown: [
