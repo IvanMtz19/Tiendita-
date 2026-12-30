@@ -50,10 +50,11 @@ export function createTienditaScene(canvas) {
   camera.add(flashlight.target);
   scene.add(camera);
 
-  // Resize to low-res PS1/PS2 buffer
+  // Resize to low-res PS1/PS2 buffer (always landscape when force-landscape is active)
   function updateResolution() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const forced = document.body.classList.contains('force-landscape');
+    const w = forced ? Math.max(window.innerWidth, window.innerHeight) : window.innerWidth;
+    const h = forced ? Math.min(window.innerWidth, window.innerHeight) : window.innerHeight;
     const aspect = w / Math.max(1, h);
     const targetH = 240;
     const targetW = Math.max(160, Math.round(targetH * aspect));
@@ -1158,6 +1159,7 @@ export function createTienditaScene(canvas) {
     setLookDelta,
     updateCamera,
     updateAtmosphere,
+    updateResolution,
     setBrightness,
   };
 }

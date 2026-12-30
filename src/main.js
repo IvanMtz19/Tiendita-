@@ -49,7 +49,6 @@ const yellThiefBtn = document.getElementById('yell-thief-btn');
 const catchThiefBtn = document.getElementById('catch-thief-btn');
 const floatingGainEl = document.getElementById('floating-gain');
 const hintTextEl = document.getElementById('hint-text');
-const landscapeBtn = document.getElementById('landscape-btn');
 
 const toggleModeBtn = document.getElementById('toggle-mode-btn');
 const toggleModeLabel = document.getElementById('toggle-mode-label');
@@ -107,6 +106,7 @@ const {
   setLookDelta,
   updateCamera,
   updateAtmosphere,
+  updateResolution,
   setBrightness,
 } = createTienditaScene(canvas);
 
@@ -149,38 +149,16 @@ moreMenuBtn.addEventListener('click', () => {
   moreDrawer.classList.toggle('hidden');
 });
 
-// Landscape orientation preference for mobile
-async function tryLockLandscape() {
-  try {
-    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      await document.documentElement.requestFullscreen();
-    }
-  } catch {
-    // Ignore if fullscreen not allowed
-  }
-  try {
-    if (screen.orientation && screen.orientation.lock) {
-      await screen.orientation.lock('landscape');
-    }
-  } catch {
-    // Ignore on browsers that require manual rotation (e.g. iOS Safari)
-  }
-  checkOrientationUI();
+// Automatically force landscape view on mobile when held in portrait
+function syncAutoLandscape() {
+  const isMobilePortrait = window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('force-landscape', isMobilePortrait);
+  updateResolution();
 }
 
-function checkOrientationUI() {
-  const isPortraitMobile = window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth;
-  landscapeBtn.classList.toggle('hidden', !isPortraitMobile);
-}
-
-landscapeBtn.addEventListener('click', () => {
-  tryLockLandscape();
-  hintTextEl.textContent = 'Gira tu celular en horizontal para una mejor vista.';
-});
-
-window.addEventListener('resize', checkOrientationUI);
-window.addEventListener('orientationchange', checkOrientationUI);
-checkOrientationUI();
+window.addEventListener('resize', syncAutoLandscape);
+window.addEventListener('orientationchange', syncAutoLandscape);
+syncAutoLandscape();
 updateHUD();
 
 // Retro Web Audio chimes
@@ -1339,13 +1317,25 @@ document.addEventListener('mousemove', (e) => {
   setLookDelta(-e.movementX * 0.0026, -e.movementY * 0.0022);
 });
 
+function getCanvasNdc(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  if (document.body.classList.contains('force-landscape')) {
+    return {
+      nx: ((clientY - rect.top) / rect.height) * 2 - 1,
+      ny: ((clientX - rect.left) / rect.width) * 2 - 1,
+    };
+  }
+  return {
+    nx: ((clientX - rect.left) / rect.width) * 2 - 1,
+    ny: -((clientY - rect.top) / rect.height) * 2 + 1,
+  };
+}
+
 // Counter mode (mouse & touch) + Street touch + Organize Mode 3D dragging
 canvas.addEventListener('pointerdown', (e) => {
   if (document.pointerLockElement === canvas) return;
   if (organizeMode && getCameraMode() === 'counter') {
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
     pointerNdc.set(nx, ny);
     raycaster.setFromCamera(pointerNdc, camera);
     const arrangeHits = raycaster.intersectObjects(getArrangeableObjects(), true);
@@ -1371,9 +1361,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (draggingArrangeId && organizeMode) {
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
     const entry = getLayoutEntry(draggingArrangeId);
     const hit = getPointerPlaneHit(nx, ny, entry.y ?? 0.97);
     if (hit) {
@@ -1390,12 +1378,16 @@ canvas.addEventListener('pointermove', (e) => {
   }
 
   if (!isDragLooking || document.pointerLockElement === canvas) return;
-  const dx = e.clientX - lastPtrX;
-  const dy = e.clientY - lastPtrY;
-  totalDragDist += Math.hypot(dx, dy);
+  const rawDx = e.clientX - lastPtrX;
+  const rawDy = e.clientY - lastPtrY;
+  totalDragDist += Math.hypot(rawDx, rawDy);
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
-  setLookDelta(dx * 0.0042, dy * 0.003);
+  if (document.body.classList.contains('force-landscape')) {
+    setLookDelta(rawDy * 0.0042, -rawDx * 0.003);
+  } else {
+    setLookDelta(rawDx * 0.0042, rawDy * 0.003);
+  }
 });
 
 canvas.addEventListener('pointerup', (e) => {
@@ -1416,9 +1408,7 @@ canvas.addEventListener('pointerup', (e) => {
   }
 
   if (totalDragDist < 10) {
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
     raycastAndDispatch(nx, ny);
   }
 });
