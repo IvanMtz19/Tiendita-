@@ -4,7 +4,7 @@ let audioCtx = null;
 let musicInterval = null;
 let musicStep = 0;
 let musicEnabled = true;
-let voiceMode = 'retro'; // 'retro' | 'system' | 'off'
+let voiceMode = 'system'; // 'system' | 'retro' | 'off'
 let retroVoiceTimer = null;
 
 function getCtx() {
