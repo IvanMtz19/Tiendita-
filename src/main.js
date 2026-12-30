@@ -8,6 +8,7 @@ import { EVENTS } from './data/events.js';
 import {
   loadGameState,
   saveGameState,
+  getMaxedState,
   getShopGrowthInfo,
   getProductEffectivePrice,
   getProductLevelCost,
@@ -34,6 +35,7 @@ const startScreen = document.getElementById('start-screen');
 const startSaveInfo = document.getElementById('start-save-info');
 const startMainBtns = document.getElementById('start-main-btns');
 const playGameBtn = document.getElementById('play-game-btn');
+const startMaxBtn = document.getElementById('start-max-btn');
 const startOptionsBtn = document.getElementById('start-options-btn');
 const startOptionsPanel = document.getElementById('start-options-panel');
 const optMusicBtn = document.getElementById('opt-music-btn');
@@ -255,6 +257,15 @@ function exitGameToMenu() {
 playGameBtn.addEventListener('click', enterGameFromMenu);
 exitMenuBtn.addEventListener('click', exitGameToMenu);
 
+startMaxBtn.addEventListener('click', () => {
+  const maxed = getMaxedState(gameState);
+  Object.assign(gameState, maxed);
+  saveGameState(gameState);
+  updateHUD();
+  enterGameFromMenu();
+  hintTextEl.textContent = '¡Demo al máximo cargada! Local ampliado, tele, góndolas, Sobrino y productos Nv.10.';
+});
+
 startOptionsBtn.addEventListener('click', () => {
   startMainBtns.classList.add('hidden');
   startOptionsPanel.classList.remove('hidden');
@@ -263,6 +274,13 @@ startOptionsBtn.addEventListener('click', () => {
 optBackBtn.addEventListener('click', () => {
   startOptionsPanel.classList.add('hidden');
   startMainBtns.classList.remove('hidden');
+});
+
+startScreen.addEventListener('click', (e) => {
+  if (e.target === startScreen && !startOptionsPanel.classList.contains('hidden')) {
+    startOptionsPanel.classList.add('hidden');
+    startMainBtns.classList.remove('hidden');
+  }
 });
 
 optMusicBtn.addEventListener('click', () => {
@@ -306,8 +324,28 @@ optResetBtn.addEventListener('click', () => {
   location.reload();
 });
 
-moreMenuBtn.addEventListener('click', () => {
+moreMenuBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
   moreDrawer.classList.toggle('hidden');
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (!moreDrawer.classList.contains('hidden') && !moreDrawer.contains(e.target) && !moreMenuBtn.contains(e.target)) {
+    moreDrawer.classList.add('hidden');
+  }
+  if (!brightnessBar.classList.contains('hidden') && !brightnessBar.contains(e.target) && !brightnessBtn.contains(e.target)) {
+    brightnessBar.classList.add('hidden');
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!moreDrawer.classList.contains('hidden')) moreDrawer.classList.add('hidden');
+  if (!brightnessBar.classList.contains('hidden')) brightnessBar.classList.add('hidden');
+  if (!startOptionsPanel.classList.contains('hidden')) {
+    startOptionsPanel.classList.add('hidden');
+    startMainBtns.classList.remove('hidden');
+  }
 });
 
 // Automatically force landscape view on mobile/narrow screens when held in portrait

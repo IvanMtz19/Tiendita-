@@ -1,4 +1,4 @@
-import { PRODUCTS } from './data/prices.js';
+import { PRODUCTS, UPGRADES, ORNAMENTS } from './data/prices.js';
 
 export const SAVE_KEY = 'tiendita_esquina_save_v1';
 
@@ -29,6 +29,35 @@ export function getDefaultState() {
     fiadoTrusted: {}, // neighborId -> number of times trusted/paid
     fiadoBurned: {},  // neighborId -> number of times didn't pay
     lastDialogues: {}, // neighborId -> last dialogue string used
+  };
+}
+
+export function getMaxedState(current = {}) {
+  const stock = {};
+  const productLevels = {};
+  PRODUCTS.forEach((p) => {
+    stock[p.id] = 30;
+    productLevels[p.id] = 10;
+  });
+
+  return {
+    ...getDefaultState(),
+    pesos: 99999,
+    despachados: 250,
+    unlocked: PRODUCTS.map((p) => p.id),
+    stock,
+    productLevels,
+    sobrinoHired: true,
+    shopOpen: true,
+    groserias: typeof current.groserias === 'boolean' ? current.groserias : true,
+    musicEnabled: typeof current.musicEnabled === 'boolean' ? current.musicEnabled : true,
+    voiceMode: current.voiceMode || 'system',
+    brightness: typeof current.brightness === 'number' ? current.brightness : 1.25,
+    reputation: 98,
+    upgrades: UPGRADES.map((u) => u.id),
+    ornaments: ORNAMENTS.map((o) => o.id),
+    secretsFound: [],
+    layout: {},
   };
 }
 

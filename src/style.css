@@ -158,6 +158,8 @@ body.force-landscape dialog.shop-dialog[open] {
 
 .start-card {
   width: min(24rem, 90%);
+  max-height: 90dvh;
+  overflow-y: auto;
   background: rgba(14, 17, 30, 0.92);
   border: 3px solid var(--border-retro);
   border-radius: 10px;

@@ -56,8 +56,8 @@ export function createTienditaScene(canvas) {
     const w = forced ? Math.max(window.innerWidth, window.innerHeight) : window.innerWidth;
     const h = forced ? Math.min(window.innerWidth, window.innerHeight) : window.innerHeight;
     const aspect = w / Math.max(1, h);
-    const targetH = 240;
-    const targetW = Math.max(160, Math.round(targetH * aspect));
+    const targetH = 480;
+    const targetW = Math.max(320, Math.round(targetH * aspect));
     renderer.setSize(targetW, targetH, false);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
