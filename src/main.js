@@ -1627,6 +1627,29 @@ function raycastAndDispatch(ndcX, ndcY) {
   }
 
   // Check interactive ABIERTO/CERRADO sign first
+  // Tap browsing visitors inside the expanded shop
+  if (shopVisitors.length > 0) {
+    const vMeshes = shopVisitors.map((v) => v.mesh);
+    const vHits = raycaster.intersectObjects(vMeshes, true);
+    if (vHits.length > 0) {
+      let obj = vHits[0].object;
+      while (obj && !vMeshes.includes(obj)) obj = obj.parent;
+      const visitor = shopVisitors.find((v) => v.mesh === obj);
+      if (visitor && !visitor.greeted) {
+        visitor.greeted = true;
+        gameState.pesos += 4;
+        gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 1);
+        saveGameState(gameState);
+        updateHUD();
+        playCoinSound();
+        spawnCoinBurst(visitor.mesh.position);
+        triggerFloatingGain('+$4 ¡Buen trato!');
+        hintTextEl.textContent = `${visitor.neighbor.name}: "¡Qué padre quedó tu local ampliado!" (+$4)`;
+        return true;
+      }
+    }
+  }
+
   const signHits = raycaster.intersectObject(signMesh, false);
   if (signHits.length > 0 && signHits[0].object.userData.action === 'toggle_open') {
     toggleShopOpen();
@@ -2002,6 +2025,136 @@ let maquinitaJammed = false;
 let altarBlowTimer = 36.0;
 let altarCandlesOut = false;
 
+const shopVisitors = [];
+let visitorSpawnTimer = 2.5;
+
+function getShopBrowseTargets() {
+  const targets = [
+    { x: -0.65, z: 3.1, lookAtX: -1.5, lookAtZ: 3.1, label: 'estantes' },
+    { x: 0.4, z: 4.1, lookAtX: 0.4, lookAtZ: 4.9, label: 'fondo' },
+  ];
+  if (gameState.upgrades.includes('refri')) {
+    targets.push({ x: 1.05, z: 2.1, lookAtX: 1.5, lookAtZ: 2.1, label: 'refri' });
+  }
+  if (gameState.upgrades.includes('pasillo_gondolas')) {
+    targets.push(
+      { x: 0.68, z: 3.65, lookAtX: 0, lookAtZ: 3.65, label: 'góndola' },
+      { x: -0.68, z: 3.65, lookAtX: 0, lookAtZ: 3.65, label: 'góndola' }
+    );
+  }
+  if (gameState.upgrades.includes('tele_tienda')) {
+    targets.push({ x: 0.85, z: 1.95, lookAtX: 1.42, lookAtZ: 1.45, label: 'tele' });
+  }
+  return targets;
+}
+
+function stepVisitorToward(visitor, tx, tz, speed, dt) {
+  const dx = tx - visitor.mesh.position.x;
+  const dz = tz - visitor.mesh.position.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.08) {
+    visitor.mesh.position.x = tx;
+    visitor.mesh.position.z = tz;
+    return true;
+  }
+  const step = Math.min(dist, speed * dt);
+  visitor.mesh.position.x += (dx / dist) * step;
+  visitor.mesh.position.z += (dz / dist) * step;
+  visitor.mesh.rotation.y = Math.atan2(dx, dz);
+  visitor.walkTime += dt * 6.5;
+  const { leftLeg, rightLeg, leftArm, rightArm } = visitor.mesh.userData.parts;
+  const swing = Math.sin(visitor.walkTime) * 0.42;
+  leftLeg.rotation.x = swing;
+  rightLeg.rotation.x = -swing;
+  leftArm.rotation.x = -swing * 0.65;
+  rightArm.rotation.x = swing * 0.65;
+  visitor.mesh.position.y = 0.05 + Math.abs(Math.sin(visitor.walkTime)) * 0.02;
+  return false;
+}
+
+function updateShopVisitors(dt, elapsed) {
+  const canHostVisitors = gameState.upgrades.includes('local_ampliado') && gameState.shopOpen && !inStartMenu;
+
+  if (canHostVisitors && shopVisitors.length < 3) {
+    visitorSpawnTimer -= dt;
+    if (visitorSpawnTimer <= 0) {
+      visitorSpawnTimer = 5.5 + Math.random() * 4.5;
+      const neighbor = NEIGHBORS[Math.floor(Math.random() * NEIGHBORS.length)];
+      const mesh = createVecinoModel(neighbor.variant);
+      mesh.position.set(3.5, 0.05, -1.15);
+      mesh.rotation.y = -Math.PI / 2;
+      if (mesh.userData.patience) mesh.userData.patience.group.visible = false;
+      exteriorRoot.add(mesh);
+      const targets = getShopBrowseTargets();
+      const target = targets[Math.floor(Math.random() * targets.length)];
+      shopVisitors.push({
+        mesh,
+        neighbor,
+        target,
+        phase: 'ENTERING_DOOR_OUT',
+        browseTimer: 4.5 + Math.random() * 2.5,
+        walkTime: Math.random() * 4,
+        greeted: false,
+      });
+    }
+  }
+
+  for (let i = shopVisitors.length - 1; i >= 0; i--) {
+    const v = shopVisitors[i];
+    if (!canHostVisitors && (v.phase === 'ENTERING_DOOR_OUT' || v.phase === 'ENTERING_DOOR_IN' || v.phase === 'WALKING_TO_TARGET' || v.phase === 'BROWSING')) {
+      v.phase = 'EXITING_DOOR_IN';
+    }
+
+    if (v.phase === 'ENTERING_DOOR_OUT') {
+      if (stepVisitorToward(v, 2.02, -0.35, 1.35, dt)) v.phase = 'ENTERING_DOOR_IN';
+    } else if (v.phase === 'ENTERING_DOOR_IN') {
+      if (stepVisitorToward(v, 2.02, 1.35, 1.2, dt)) v.phase = 'WALKING_TO_TARGET';
+    } else if (v.phase === 'WALKING_TO_TARGET') {
+      if (stepVisitorToward(v, v.target.x, v.target.z, 1.1, dt)) {
+        v.phase = 'BROWSING';
+        const dx = v.target.lookAtX - v.mesh.position.x;
+        const dz = v.target.lookAtZ - v.mesh.position.z;
+        v.mesh.rotation.y = Math.atan2(dx, dz);
+      }
+    } else if (v.phase === 'BROWSING') {
+      const { leftLeg, rightLeg, leftArm, rightArm, head } = v.mesh.userData.parts;
+      leftLeg.rotation.x *= 0.85;
+      rightLeg.rotation.x *= 0.85;
+      leftArm.rotation.x *= 0.85;
+      rightArm.rotation.x *= 0.85;
+      head.rotation.y = Math.sin(elapsed * 1.6 + i) * 0.22;
+      v.mesh.position.y = 0.05;
+      v.browseTimer -= dt;
+      if (v.browseTimer <= 0) {
+        if (Math.random() < 0.5) {
+          const available = PRODUCTS.filter((p) => gameState.unlocked.includes(p.id) && (gameState.stock[p.id] || 0) > 0);
+          if (available.length > 0) {
+            const pick = available[Math.floor(Math.random() * available.length)];
+            gameState.stock[pick.id] -= 1;
+            gameState.pesos += pick.price;
+            gameState.despachados += 1;
+            saveGameState(gameState);
+            updateHUD();
+            playCoinSound();
+            spawnCoinBurst(v.mesh.position);
+            triggerFloatingGain(`+$${pick.price} (Local)`);
+          }
+        }
+        v.phase = 'EXITING_DOOR_IN';
+      }
+    } else if (v.phase === 'EXITING_DOOR_IN') {
+      if (stepVisitorToward(v, 2.02, 1.35, 1.2, dt)) v.phase = 'EXITING_DOOR_OUT';
+    } else if (v.phase === 'EXITING_DOOR_OUT') {
+      if (stepVisitorToward(v, 2.02, -1.15, 1.3, dt)) v.phase = 'EXITING_STREET';
+    } else if (v.phase === 'EXITING_STREET') {
+      if (stepVisitorToward(v, -4.2, -1.15, 1.5, dt)) {
+        exteriorRoot.remove(v.mesh);
+        shopVisitors.splice(i, 1);
+      }
+    }
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -2150,6 +2303,7 @@ function animate() {
   }
 
   updateVecino(dt, elapsed);
+  updateShopVisitors(dt, elapsed);
   updateCoins(dt);
 
   renderer.render(scene, camera);

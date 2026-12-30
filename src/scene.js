@@ -300,6 +300,19 @@ export function createTienditaScene(canvas) {
   rightPillar.receiveShadow = true;
   exteriorRoot.add(rightPillar);
 
+  // Entrada de clientes (visible when local_ampliado is owned)
+  const entranceFrame = new THREE.Group();
+  const doorPostR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.26), stuccoMat);
+  doorPostR.position.set(2.48, 1.15, 0);
+  const doorHeader = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.22, 0.26),
+    new THREE.MeshLambertMaterial({ color: 0x1fb8b2 })
+  );
+  doorHeader.position.set(2.05, 2.19, 0);
+  entranceFrame.add(doorPostR, doorHeader);
+  entranceFrame.visible = false;
+  exteriorRoot.add(entranceFrame);
+
   // --- HERRERÍA (Wrought iron window bars with central pass-through) ---
   const herreria = new THREE.Group();
   const barThickness = 0.032;
@@ -798,15 +811,19 @@ export function createTienditaScene(canvas) {
   function syncUpgrades(upgrades = [], layoutMap = {}) {
     const has = (id) => upgrades.includes(id);
     isShopExpanded = has('local_ampliado');
-    interiorFloor.scale.z = isShopExpanded ? 1.75 : 1;
-    interiorFloor.position.z = isShopExpanded ? 2.52 : 1.4;
-    ceiling.scale.z = isShopExpanded ? 1.75 : 1;
-    ceiling.position.z = isShopExpanded ? 2.52 : 1.4;
+    interiorFloor.scale.set(isShopExpanded ? 1.25 : 1, isShopExpanded ? 1.75 : 1, 1);
+    interiorFloor.position.set(isShopExpanded ? 0.42 : 0, 0, isShopExpanded ? 2.52 : 1.4);
+    ceiling.scale.set(isShopExpanded ? 1.25 : 1, isShopExpanded ? 1.75 : 1, 1);
+    ceiling.position.set(isShopExpanded ? 0.42 : 0, 2.6, isShopExpanded ? 2.52 : 1.4);
     leftIntWall.scale.z = isShopExpanded ? 1.75 : 1;
     leftIntWall.position.z = isShopExpanded ? 2.52 : 1.4;
     rightIntWall.scale.z = isShopExpanded ? 1.75 : 1;
-    rightIntWall.position.z = isShopExpanded ? 2.52 : 1.4;
-    backIntWall.position.z = isShopExpanded ? 5.08 : 2.9;
+    rightIntWall.position.set(isShopExpanded ? 2.48 : 1.6, 1.35, isShopExpanded ? 2.52 : 1.4);
+    backIntWall.scale.x = isShopExpanded ? 1.28 : 1;
+    backIntWall.position.set(isShopExpanded ? 0.42 : 0, 1.35, isShopExpanded ? 5.08 : 2.9);
+    rightPillar.scale.x = isShopExpanded ? 0.42 : 1;
+    rightPillar.position.x = isShopExpanded ? 1.41 : 1.82;
+    entranceFrame.visible = isShopExpanded;
     backBulbMesh.visible = isShopExpanded;
     backIntLight.intensity = isShopExpanded ? 1.6 : 0;
 
@@ -817,6 +834,7 @@ export function createTienditaScene(canvas) {
     estantesGroup.visible = has('estantes') && !layoutMap.estantes?.stored;
     extraLights.visible = has('luces');
     maquinitaGroup.visible = has('maquinita');
+    maquinitaGroup.position.x = isShopExpanded ? 2.82 : 1.42;
     altarFlowers.visible = has('altar_pro');
     espejoMesh.visible = has('espejos');
     camaraGroup.visible = has('camaras');
