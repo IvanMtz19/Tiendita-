@@ -319,7 +319,7 @@ export function createTienditaScene(canvas) {
   rightPillar.receiveShadow = true;
   exteriorRoot.add(rightPillar);
 
-  // Entrada de clientes (visible when local_ampliado is owned)
+  // Entrance doorway (always open on right side so player & customers can walk out/in)
   const entranceFrame = new THREE.Group();
   const doorPostR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.26), stuccoMat);
   doorPostR.position.set(2.48, 1.15, 0);
@@ -328,8 +328,14 @@ export function createTienditaScene(canvas) {
     new THREE.MeshLambertMaterial({ color: 0x1fb8b2 })
   );
   doorHeader.position.set(2.05, 2.19, 0);
-  entranceFrame.add(doorPostR, doorHeader);
-  entranceFrame.visible = false;
+  const doorSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.16, 0.04),
+    new THREE.MeshBasicMaterial({ map: createSignTexture('SALIDA', 'CALLE') })
+  );
+  doorSign.position.set(2.05, 2.18, 0.15);
+  doorSign.userData.action = 'toggle_door';
+  entranceFrame.add(doorPostR, doorHeader, doorSign);
+  entranceFrame.visible = true;
   exteriorRoot.add(entranceFrame);
 
   // --- HERRERÍA (Wrought iron window bars with central pass-through) ---
@@ -659,11 +665,11 @@ export function createTienditaScene(canvas) {
     tvScreenMat.color.setHex(tvPalette[idx]);
   }
 
-  // Tag furniture for Organize Mode
-  refriGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'refri'; });
-  estantesGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'estantes'; });
-  gondolaGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'gondola'; });
-  teleGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'tele'; });
+  // Tag furniture for Organize Mode + interactive actions
+  refriGroup.traverse((o) => { if (o.isMesh) { o.userData.arrangeId = 'refri'; o.userData.interactAction = 'open_shop'; } });
+  estantesGroup.traverse((o) => { if (o.isMesh) { o.userData.arrangeId = 'estantes'; o.userData.interactAction = 'open_shop'; } });
+  gondolaGroup.traverse((o) => { if (o.isMesh) { o.userData.arrangeId = 'gondola'; o.userData.interactAction = 'open_shop'; } });
+  teleGroup.traverse((o) => { if (o.isMesh) { o.userData.arrangeId = 'tele'; o.userData.interactAction = 'tv_channel'; } });
 
   const defaultLayouts = {
     refri: { x: 1.22, y: 0, z: 0.95, ry: 0 },
@@ -806,21 +812,25 @@ export function createTienditaScene(canvas) {
   let isShopExpanded = false;
 
   function isValidShopPlacement(id, x, z) {
-    const maxZ = isShopExpanded ? 4.75 : 2.2;
-    const maxX = isShopExpanded ? 2.25 : 1.35;
+    const maxZ = isShopExpanded ? 4.75 : 2.55;
+    const maxX = 2.25;
     const isFurniture = id === 'refri' || id === 'estantes' || id === 'planta_interior' || id === 'gondola' || id === 'tele';
     if (isFurniture) {
       if (x < -1.4 || x > maxX || z < 0.72 || z > maxZ) return { ok: false, reason: 'Fuera del local.' };
       if (Math.abs(x) < 0.75 && z < 0.95) return { ok: false, reason: '¡No puedes tapar la ventanilla!' };
-      if (isShopExpanded && x > 1.65 && z < 1.35) return { ok: false, reason: '¡No puedes tapar la puerta de entrada!' };
+      if (x > 1.55 && z < 1.25) return { ok: false, reason: '¡No puedes tapar la puerta de salida!' };
       return { ok: true };
     }
     if (id === 'posters' || id === 'calendario' || id === 'focos_colores') {
       if (x < -1.55 || x > maxX + 0.15 || z < 0.25 || z > maxZ) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
       return { ok: true };
     }
-    if (x < -1.3 || x > 1.3 || z < 0.08 || z > 0.62) {
-      return { ok: false, reason: 'Colócalo sobre el mostrador sin tapar la ventanilla.' };
+    // Products & counter ornaments can now be placed anywhere around the shop!
+    if (x < -1.42 || x > maxX || z < 0.08 || z > maxZ) {
+      return { ok: false, reason: 'Colócalo dentro de la tienda.' };
+    }
+    if (x > 1.55 && z < 1.25) {
+      return { ok: false, reason: '¡No tapes la puerta de salida!' };
     }
     return { ok: true };
   }
@@ -839,19 +849,19 @@ export function createTienditaScene(canvas) {
   function syncUpgrades(upgrades = [], layoutMap = {}) {
     const has = (id) => upgrades.includes(id);
     isShopExpanded = has('local_ampliado');
-    interiorFloor.scale.set(isShopExpanded ? 1.25 : 1, isShopExpanded ? 1.75 : 1, 1);
-    interiorFloor.position.set(isShopExpanded ? 0.42 : 0, 0, isShopExpanded ? 2.52 : 1.4);
-    ceiling.scale.set(isShopExpanded ? 1.25 : 1, isShopExpanded ? 1.75 : 1, 1);
-    ceiling.position.set(isShopExpanded ? 0.42 : 0, 2.6, isShopExpanded ? 2.52 : 1.4);
+    interiorFloor.scale.set(1.25, isShopExpanded ? 1.75 : 1, 1);
+    interiorFloor.position.set(0.42, 0, isShopExpanded ? 2.52 : 1.4);
+    ceiling.scale.set(1.25, isShopExpanded ? 1.75 : 1, 1);
+    ceiling.position.set(0.42, 2.6, isShopExpanded ? 2.52 : 1.4);
     leftIntWall.scale.z = isShopExpanded ? 1.75 : 1;
     leftIntWall.position.z = isShopExpanded ? 2.52 : 1.4;
     rightIntWall.scale.z = isShopExpanded ? 1.75 : 1;
-    rightIntWall.position.set(isShopExpanded ? 2.48 : 1.6, 1.35, isShopExpanded ? 2.52 : 1.4);
-    backIntWall.scale.x = isShopExpanded ? 1.28 : 1;
-    backIntWall.position.set(isShopExpanded ? 0.42 : 0, 1.35, isShopExpanded ? 5.08 : 2.9);
-    rightPillar.scale.x = isShopExpanded ? 0.42 : 1;
-    rightPillar.position.x = isShopExpanded ? 1.41 : 1.82;
-    entranceFrame.visible = isShopExpanded;
+    rightIntWall.position.set(2.48, 1.35, isShopExpanded ? 2.52 : 1.4);
+    backIntWall.scale.x = 1.28;
+    backIntWall.position.set(0.42, 1.35, isShopExpanded ? 5.08 : 2.9);
+    rightPillar.scale.x = 0.42;
+    rightPillar.position.x = 1.41;
+    entranceFrame.visible = true;
     backBulbMesh.visible = isShopExpanded;
     backIntLight.intensity = isShopExpanded ? 1.6 : 0;
 
@@ -862,7 +872,7 @@ export function createTienditaScene(canvas) {
     estantesGroup.visible = has('estantes') && !layoutMap.estantes?.stored;
     extraLights.visible = has('luces');
     maquinitaGroup.visible = has('maquinita');
-    maquinitaGroup.position.x = isShopExpanded ? 2.82 : 1.42;
+    maquinitaGroup.position.x = 2.82;
     altarFlowers.visible = has('altar_pro');
     espejoMesh.visible = has('espejos');
     camaraGroup.visible = has('camaras');
@@ -1151,7 +1161,7 @@ export function createTienditaScene(canvas) {
   }
 
   function movePlayer(forward, strafe, dt) {
-    if (cameraMode === 'counter' && isSeated) return;
+    if (cameraMode === 'counter' && isSeated) return null;
     const speed = cameraMode === 'street' ? 3.6 : 2.6;
     const sinY = Math.sin(currentYaw);
     const cosY = Math.cos(currentYaw);
@@ -1161,24 +1171,37 @@ export function createTienditaScene(canvas) {
     const moveZ = (-cosY * forward - sinY * strafe) * speed * dt;
 
     if (cameraMode === 'counter') {
-      const minX = isShopExpanded ? -1.35 : -1.1;
-      const maxX = isShopExpanded ? 2.22 : 1.1;
-      const minZ = 0.92;
-      const maxZ = isShopExpanded ? 4.75 : 2.4;
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, minX, maxX);
-      camera.position.z = THREE.MathUtils.clamp(camera.position.z + moveZ, minZ, maxZ);
+      const nextX = THREE.MathUtils.clamp(camera.position.x + moveX, -1.35, 2.25);
+      const minZ = nextX >= 1.55 ? 0.12 : 0.92;
+      const maxZ = isShopExpanded ? 4.75 : 2.55;
+      const nextZ = THREE.MathUtils.clamp(camera.position.z + moveZ, minZ, maxZ);
+      camera.position.x = nextX;
+      camera.position.z = nextZ;
+      if (nextX >= 1.55 && nextZ <= 0.25) {
+        cameraMode = 'street';
+        streetPos.set(2.0, 1.55, -0.78);
+        camera.position.copy(streetPos);
+        return 'street';
+      }
     } else if (cameraMode === 'interior') {
       interiorPos.x = THREE.MathUtils.clamp(interiorPos.x + moveX, -2.8, 2.8);
       interiorPos.z = THREE.MathUtils.clamp(interiorPos.z + moveZ, -2.6, 2.8);
       camera.position.copy(interiorPos);
     } else {
       const nextX = THREE.MathUtils.clamp(streetPos.x + moveX, -18.5, 18.5);
-      const canEnterOwnShop = isShopExpanded && nextX >= 1.55 && nextX <= 2.4;
-      const maxStreetZ = canEnterOwnShop ? 4.75 : -0.75;
+      const atDoorX = nextX >= 1.55 && nextX <= 2.42;
+      const maxStreetZ = atDoorX ? 0.45 : -0.75;
+      const nextZ = THREE.MathUtils.clamp(streetPos.z + moveZ, -9.8, maxStreetZ);
       streetPos.x = nextX;
-      streetPos.z = THREE.MathUtils.clamp(streetPos.z + moveZ, -9.8, maxStreetZ);
+      streetPos.z = nextZ;
       camera.position.copy(streetPos);
+      if (atDoorX && nextZ >= -0.25) {
+        cameraMode = 'counter';
+        camera.position.set(2.0, 1.48, 0.72);
+        return 'counter';
+      }
     }
+    return null;
   }
 
   function updateCamera(dt, inMenu = false, elapsed = 0) {
@@ -1392,6 +1415,11 @@ export function createTienditaScene(canvas) {
     setMaquinitaJammed,
     setTeleScreen,
     sillaGroup,
+    entranceFrame,
+    refriGroup,
+    estantesGroup,
+    gondolaGroup,
+    teleGroup,
     setSeated,
     getSeated,
     setCameraMode,

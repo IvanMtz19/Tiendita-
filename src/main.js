@@ -96,10 +96,6 @@ const taskKeypadWrap = document.getElementById('task-keypad-wrap');
 const floatingGainEl = document.getElementById('floating-gain');
 const hintTextEl = document.getElementById('hint-text');
 
-const toggleModeBtn = document.getElementById('toggle-mode-btn');
-const toggleModeLabel = document.getElementById('toggle-mode-label');
-const sitBtn = document.getElementById('sit-btn');
-const sitLabel = document.getElementById('sit-label');
 const shopOpenBtn = document.getElementById('shop-open-btn');
 const shopOpenLabel = document.getElementById('shop-open-label');
 const moreMenuBtn = document.getElementById('more-menu-btn');
@@ -160,6 +156,11 @@ const {
   setMaquinitaJammed,
   setTeleScreen,
   sillaGroup,
+  entranceFrame,
+  refriGroup,
+  estantesGroup,
+  gondolaGroup,
+  teleGroup,
   setSeated,
   getSeated,
   setCameraMode,
@@ -226,8 +227,6 @@ function updateHUD() {
   if (!inStartMenu && getCameraMode() === 'counter') {
     streetDpad.classList.toggle('hidden', getSeated());
   }
-  sitBtn.classList.toggle('hidden', getCameraMode() !== 'counter');
-  sitLabel.textContent = getSeated() ? 'Pararse' : 'Sentarse';
 }
 
 // Start Menu & Entry / Exit Animations
@@ -244,7 +243,6 @@ function enterGameFromMenu() {
     startScreen.classList.remove('is-leaving');
     setCameraMode('counter');
     streetDpad.classList.toggle('hidden', getSeated());
-    sitBtn.classList.remove('hidden');
     hudEl.classList.remove('is-hidden');
   }, 420);
 }
@@ -703,9 +701,8 @@ function setOrganizeMode(active) {
   } else {
     if (getCameraMode() !== 'counter') {
       setCameraMode('counter');
-      toggleModeLabel.textContent = 'Calle';
     }
-    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
+    streetDpad.classList.toggle('hidden', getSeated());
     orgSelectedLabel.textContent = 'Toca un objeto';
   }
 }
@@ -798,13 +795,13 @@ function updateHintForMode() {
 
   if (mode === 'counter') {
     if (getSeated()) {
-      hintTextEl.textContent = 'Sentado en la silla del mostrador • Toca la silla o "Pararse" para caminar';
+      hintTextEl.textContent = 'Sentado en la silla • Toca la silla o [E] para pararte';
     } else if (isTouch) {
-      hintTextEl.textContent = 'Cruceta para caminar por tu tienda • Arrastra para mirar • Toca productos';
+      hintTextEl.textContent = 'Cruceta para caminar • Sal por la puerta a la calle • Toca la silla para sentarte';
     } else if (locked) {
-      hintTextEl.textContent = 'WASD para caminar • Ratón para mirar • Clic para interactuar • Esc para soltar';
+      hintTextEl.textContent = 'WASD caminar • Sal por la puerta • [E] Silla • [T] Tienda • [M] Acomodar • [H] Atajos';
     } else {
-      hintTextEl.textContent = 'Clic para capturar ratón • WASD para caminar • Toca la silla para sentarte';
+      hintTextEl.textContent = 'Clic capturar ratón • Sal por la puerta a la calle • [H] Ver atajos de PC';
     }
   } else if (mode === 'street') {
     hintTextEl.textContent = isTouch
@@ -826,40 +823,15 @@ function toggleSit() {
   if (next && document.pointerLockElement === canvas && document.exitPointerLock) {
     document.exitPointerLock();
   }
-  sitLabel.textContent = next ? 'Pararse' : 'Sentarse';
   streetDpad.classList.toggle('hidden', next);
   updateHintForMode();
 }
-
-sitBtn.addEventListener('click', toggleSit);
-
-toggleModeBtn.addEventListener('click', () => {
-  const mode = getCameraMode();
-  const next = mode === 'counter' ? 'street' : 'counter';
-  if (next === 'counter' && document.pointerLockElement === canvas && document.exitPointerLock) {
-    document.exitPointerLock();
-  }
-  setCameraMode(next);
-  speechBubble.classList.add('hidden');
-  sitBtn.classList.toggle('hidden', next !== 'counter');
-  if (next === 'street') {
-    toggleModeLabel.textContent = 'Mostrador';
-    streetDpad.classList.remove('hidden');
-    storePromptEl.classList.add('hidden');
-  } else {
-    toggleModeLabel.textContent = 'Calle';
-    streetDpad.classList.toggle('hidden', getSeated());
-    storePromptEl.classList.add('hidden');
-  }
-  updateHintForMode();
-});
 
 enterStoreBtn.addEventListener('click', () => {
   const store = getNearbyStore();
   if (!store) return;
   setCameraMode('interior', store.id);
   streetDpad.classList.remove('hidden');
-  toggleModeLabel.textContent = 'Mostrador';
   hintTextEl.textContent = `Dentro de ${store.name} • Habla con el encargado o compra a su proveedor`;
 });
 
@@ -1776,6 +1748,34 @@ function raycastAndDispatch(ndcX, ndcY) {
     return true;
   }
 
+  // Interactive 3D door sign/frame (walk or click door to go street <-> shop)
+  const doorHits = raycaster.intersectObject(entranceFrame, true);
+  if (doorHits.length > 0 && (getCameraMode() === 'counter' || getCameraMode() === 'street')) {
+    const next = getCameraMode() === 'counter' ? 'street' : 'counter';
+    setCameraMode(next);
+    speechBubble.classList.add('hidden');
+    storePromptEl.classList.add('hidden');
+    streetDpad.classList.toggle('hidden', next === 'counter' && getSeated());
+    updateHintForMode();
+    return true;
+  }
+
+  // Interactive furniture inside the shop
+  const furnHits = raycaster.intersectObjects([refriGroup, estantesGroup, gondolaGroup, teleGroup].filter((m) => m.visible), true);
+  if (furnHits.length > 0 && getCameraMode() === 'counter' && !organizeMode) {
+    const act = furnHits[0].object.userData.interactAction;
+    if (act === 'open_shop') {
+      shopPanelBtn.click();
+      return true;
+    }
+    if (act === 'tv_channel') {
+      playCoinSound();
+      triggerFloatingGain('📺 ¡Cambio de canal!');
+      hintTextEl.textContent = '📺 Cambiaste de canal en la tele de tu tiendita.';
+      return true;
+    }
+  }
+
   const signHits = raycaster.intersectObject(signMesh, false);
   if (signHits.length > 0 && signHits[0].object.userData.action === 'toggle_open') {
     toggleShopOpen();
@@ -1897,6 +1897,9 @@ canvas.addEventListener('pointermove', (e) => {
       if (check.ok) {
         entry.x = Number(targetX.toFixed(2));
         entry.z = Number(targetZ.toFixed(2));
+        if (PRODUCTS.some((p) => p.id === draggingArrangeId)) {
+          entry.y = targetZ <= 0.68 && Math.abs(targetX) <= 1.44 ? 0.97 : 0.78;
+        }
         updateHUD();
       } else {
         orgSelectedLabel.textContent = '¡No tapes ahí!';
@@ -1946,13 +1949,35 @@ updateHintForMode();
 // Keyboard & D-pad controls
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
+  if (inStartMenu) return;
+  if (e.code === 'KeyT') {
+    if (shopDialog.open) closeShopBtn.click();
+    else shopPanelBtn.click();
+    return;
+  }
   if (shopDialog.open || minigameDialog.open) return;
   keys.add(e.code);
   if (e.code === 'KeyG' && (vecinoState === 'SNEAKING' || vecinoState === 'FLEEING_THIEF')) {
     stopThief('yell');
-  }
-  if ((e.code === 'Space' || e.code === 'Enter') && vecinoState === 'ORDERING' && activeVecino) {
+  } else if ((e.code === 'Space' || e.code === 'Enter') && vecinoState === 'ORDERING' && activeVecino) {
     dispatchProduct(activeVecino.product.id);
+  } else if (e.code === 'KeyE') {
+    if (getCameraMode() === 'counter') toggleSit();
+    else if (getCameraMode() === 'street' && getNearbyStore()) enterStoreBtn.click();
+    else if (getCameraMode() === 'interior') exitStoreBtn.click();
+  } else if (e.code === 'KeyO') {
+    toggleShopOpen();
+  } else if (e.code === 'KeyM') {
+    setOrganizeMode(!organizeMode);
+  } else if (e.code === 'KeyR' && organizeMode && selectedArrangeId) {
+    orgRotateBtn.click();
+  } else if ((e.code === 'Digit1' || e.code === 'Numpad1') && vecinoState === 'FIADO_WAIT') {
+    fiadoYesBtn.click();
+  } else if ((e.code === 'Digit2' || e.code === 'Numpad2') && vecinoState === 'FIADO_WAIT') {
+    fiadoNoBtn.click();
+  } else if (e.code === 'KeyH' || e.code === 'F1') {
+    e.preventDefault();
+    hintTextEl.textContent = 'Atajos PC: WASD caminar • Clic capturar/usar • [E] Silla/Entrar • [T] Tienda • [O] Abrir/Cerrar • [M] Acomodar ([R] Girar) • [1/2] Fiar';
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -2344,7 +2369,13 @@ function animate() {
     if (keys.has('KeyD') || keys.has('ArrowRight') || dpadActive.has('right')) str += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft') || dpadActive.has('left')) str -= 1;
     if (fwd !== 0 || str !== 0) {
-      movePlayer(fwd, str, dt);
+      const transitioned = movePlayer(fwd, str, dt);
+      if (transitioned) {
+        speechBubble.classList.add('hidden');
+        storePromptEl.classList.add('hidden');
+        streetDpad.classList.toggle('hidden', transitioned === 'counter' && getSeated());
+        updateHintForMode();
+      }
     }
   }
 
