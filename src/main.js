@@ -874,6 +874,7 @@ function updateEventSystem(dt, gameDay) {
 }
 
 function showSpeech(neighbor, text, showFiado = false, showThief = false) {
+  if (getCameraMode() === 'street') return;
   vecinoNameEl.textContent = neighbor.name;
   vecinoRoleEl.textContent = `(${neighbor.personality})`;
   vecinoTextEl.textContent = text;
