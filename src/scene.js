@@ -226,8 +226,8 @@ export function createTienditaScene(canvas) {
 
   function setShopOpenVisual(isOpen) {
     signMesh.material = isOpen ? openSignMat : closedSignMat;
-    shutterRoll.position.y = isOpen ? 2.18 : 1.92;
-    shutterRoll.scale.y = isOpen ? 1 : 2.2;
+    closedShutter.visible = !isOpen;
+    shutterRoll.position.y = isOpen ? 2.18 : 2.12;
   }
 
   // --- FACADE & VENTANILLA (z = 0) ---
@@ -246,6 +246,12 @@ export function createTienditaScene(canvas) {
   shutterRoll.position.set(0, 2.18, -0.02);
   shutterRoll.castShadow = true;
   exteriorRoot.add(shutterRoll);
+
+  // Full metal shutter curtain that drops down when shop is closed
+  const closedShutter = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.18, 0.08), shutterMat);
+  closedShutter.position.set(0, 1.56, -0.02);
+  closedShutter.visible = false;
+  exteriorRoot.add(closedShutter);
 
   // Side facade pillars
   const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.3, 0.24), stuccoMat);

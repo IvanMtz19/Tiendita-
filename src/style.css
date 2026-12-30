@@ -109,6 +109,15 @@ body {
   font-size: 0.9rem;
 }
 
+.hud-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .icon-pill-btn {
   min-block-size: var(--target-size);
   min-inline-size: var(--target-size);
