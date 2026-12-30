@@ -643,10 +643,14 @@ export function createTienditaScene(canvas) {
   // Tag furniture for Organize Mode
   refriGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'refri'; });
   estantesGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'estantes'; });
+  gondolaGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'gondola'; });
+  teleGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'tele'; });
 
   const defaultLayouts = {
     refri: { x: 1.22, y: 0, z: 0.95, ry: 0 },
     estantes: { x: -1.35, y: 0, z: 0.95, ry: 0 },
+    gondola: { x: 0, y: 0, z: 3.65, ry: 0 },
+    tele: { x: 1.42, y: 2.02, z: 1.45, ry: 0.28 },
     chicles: { x: 0.38, y: 0.97, z: 0.34, ry: -0.25 },
   };
   Object.entries(productSlots).forEach(([pid, [px, py, pz]]) => {
@@ -750,6 +754,8 @@ export function createTienditaScene(canvas) {
 
     applyTo('refri', refriGroup);
     applyTo('estantes', estantesGroup);
+    applyTo('gondola', gondolaGroup);
+    applyTo('tele', teleGroup);
     Object.entries(productMeshes).forEach(([pid, mesh]) => applyTo(pid, mesh));
     Object.entries(ornamentMeshes).forEach(([oid, mesh]) => applyTo(oid, mesh));
   }
@@ -758,6 +764,8 @@ export function createTienditaScene(canvas) {
     const list = [];
     if (refriGroup.visible) list.push(refriGroup);
     if (estantesGroup.visible) list.push(estantesGroup);
+    if (gondolaGroup.visible) list.push(gondolaGroup);
+    if (teleGroup.visible) list.push(teleGroup);
     Object.values(productMeshes).forEach((m) => {
       if (m.visible) list.push(m);
     });
@@ -779,16 +787,17 @@ export function createTienditaScene(canvas) {
   let isShopExpanded = false;
 
   function isValidShopPlacement(id, x, z) {
-    const maxZ = isShopExpanded ? 4.6 : 2.2;
-    const isFurniture = id === 'refri' || id === 'estantes' || id === 'planta_interior';
+    const maxZ = isShopExpanded ? 4.75 : 2.2;
+    const maxX = isShopExpanded ? 2.25 : 1.35;
+    const isFurniture = id === 'refri' || id === 'estantes' || id === 'planta_interior' || id === 'gondola' || id === 'tele';
     if (isFurniture) {
-      if (x < -1.4 || x > 1.35 || z < 0.72 || z > maxZ) return { ok: false, reason: 'Fuera del local.' };
+      if (x < -1.4 || x > maxX || z < 0.72 || z > maxZ) return { ok: false, reason: 'Fuera del local.' };
       if (Math.abs(x) < 0.75 && z < 0.95) return { ok: false, reason: '¡No puedes tapar la ventanilla!' };
-      if (Math.abs(x) < 0.5 && z > 1.5 && z < 2.2) return { ok: false, reason: '¡No puedes tapar el paso!' };
+      if (isShopExpanded && x > 1.65 && z < 1.35) return { ok: false, reason: '¡No puedes tapar la puerta de entrada!' };
       return { ok: true };
     }
     if (id === 'posters' || id === 'calendario' || id === 'focos_colores') {
-      if (x < -1.55 || x > 1.55 || z < 0.25 || z > maxZ) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
+      if (x < -1.55 || x > maxX + 0.15 || z < 0.25 || z > maxZ) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
       return { ok: true };
     }
     if (x < -1.3 || x > 1.3 || z < 0.08 || z > 0.62) {
@@ -839,9 +848,9 @@ export function createTienditaScene(canvas) {
     espejoMesh.visible = has('espejos');
     camaraGroup.visible = has('camaras');
     guardDogGroup.visible = has('perro_guardian');
-    teleGroup.visible = has('tele_tienda');
-    gondolaGroup.visible = has('pasillo_gondolas');
-    gondolaGroup.position.z = isShopExpanded ? 3.65 : 1.95;
+    teleGroup.visible = has('tele_tienda') && !layoutMap.tele?.stored;
+    gondolaGroup.visible = has('pasillo_gondolas') && !layoutMap.gondola?.stored;
+    defaultLayouts.gondola.z = isShopExpanded ? 3.65 : 1.95;
     applyLayout(layoutMap);
   }
 
@@ -1093,7 +1102,7 @@ export function createTienditaScene(canvas) {
   }
 
   function setLookDelta(dx, dy) {
-    if (cameraMode === 'counter') {
+    if (cameraMode === 'counter' && !isShopExpanded) {
       targetYaw = THREE.MathUtils.clamp(targetYaw + dx, -MAX_COUNTER_YAW, MAX_COUNTER_YAW);
     } else {
       targetYaw += dx;
@@ -1102,8 +1111,7 @@ export function createTienditaScene(canvas) {
   }
 
   function movePlayer(forward, strafe, dt) {
-    if (cameraMode !== 'street' && cameraMode !== 'interior') return;
-    const speed = cameraMode === 'interior' ? 2.6 : 3.6;
+    const speed = cameraMode === 'street' ? 3.6 : 2.6;
     const sinY = Math.sin(currentYaw);
     const cosY = Math.cos(currentYaw);
 
@@ -1111,13 +1119,23 @@ export function createTienditaScene(canvas) {
     const moveX = (-sinY * forward + cosY * strafe) * speed * dt;
     const moveZ = (-cosY * forward - sinY * strafe) * speed * dt;
 
-    if (cameraMode === 'interior') {
+    if (cameraMode === 'counter') {
+      const minX = isShopExpanded ? -1.35 : -1.1;
+      const maxX = isShopExpanded ? 2.22 : 1.1;
+      const minZ = 0.92;
+      const maxZ = isShopExpanded ? 4.75 : 2.4;
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x + moveX, minX, maxX);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z + moveZ, minZ, maxZ);
+    } else if (cameraMode === 'interior') {
       interiorPos.x = THREE.MathUtils.clamp(interiorPos.x + moveX, -2.8, 2.8);
       interiorPos.z = THREE.MathUtils.clamp(interiorPos.z + moveZ, -2.6, 2.8);
       camera.position.copy(interiorPos);
     } else {
-      streetPos.x = THREE.MathUtils.clamp(streetPos.x + moveX, -18.5, 18.5);
-      streetPos.z = THREE.MathUtils.clamp(streetPos.z + moveZ, -9.8, -0.75);
+      const nextX = THREE.MathUtils.clamp(streetPos.x + moveX, -18.5, 18.5);
+      const canEnterOwnShop = isShopExpanded && nextX >= 1.55 && nextX <= 2.4;
+      const maxStreetZ = canEnterOwnShop ? 4.75 : -0.75;
+      streetPos.x = nextX;
+      streetPos.z = THREE.MathUtils.clamp(streetPos.z + moveZ, -9.8, maxStreetZ);
       camera.position.copy(streetPos);
     }
   }

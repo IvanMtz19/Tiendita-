@@ -218,6 +218,9 @@ function updateHUD() {
   syncOrnaments(gameState.ornaments, gameState.layout);
   colonia.syncSecrets(gameState.secretsFound);
   setSobrinoVisible(gameState.sobrinoHired);
+  if (!inStartMenu && getCameraMode() === 'counter') {
+    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
+  }
 }
 
 // Start Menu & Entry / Exit Animations
@@ -233,6 +236,7 @@ function enterGameFromMenu() {
     startScreen.classList.add('hidden');
     startScreen.classList.remove('is-leaving');
     setCameraMode('counter');
+    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
     hudEl.classList.remove('is-hidden');
   }, 420);
 }
@@ -689,8 +693,8 @@ function setOrganizeMode(active) {
     if (getCameraMode() !== 'counter') {
       setCameraMode('counter');
       toggleModeLabel.textContent = 'Calle';
-      streetDpad.classList.add('hidden');
     }
+    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
     orgSelectedLabel.textContent = 'Toca un objeto';
   }
 }
@@ -782,7 +786,11 @@ function updateHintForMode() {
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
   if (mode === 'counter') {
-    if (isTouch) {
+    if (gameState.upgrades.includes('local_ampliado')) {
+      hintTextEl.textContent = isTouch
+        ? 'Cruceta para caminar por tu local • Arrastra para mirar • Toca productos'
+        : 'WASD para caminar por tu local • Arrastra para mirar • Toca productos o letrero';
+    } else if (isTouch) {
       hintTextEl.textContent = 'Arrastra para mirar • Toca el producto que piden en el mostrador';
     } else {
       hintTextEl.textContent = 'Arrastra para mirar • Clic directo en el producto o letrero para interactuar';
@@ -813,7 +821,7 @@ toggleModeBtn.addEventListener('click', () => {
     streetDpad.classList.remove('hidden');
   } else {
     toggleModeLabel.textContent = 'Calle';
-    streetDpad.classList.add('hidden');
+    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
     storePromptEl.classList.add('hidden');
   }
   updateHintForMode();
@@ -2288,10 +2296,7 @@ function animate() {
     }
   }
 
-  if (getCameraMode() === 'counter') {
-    if (keys.has('ArrowLeft') || keys.has('KeyA')) setLookDelta(dt * 1.2, 0);
-    if (keys.has('ArrowRight') || keys.has('KeyD')) setLookDelta(-dt * 1.2, 0);
-  } else {
+  {
     let fwd = 0;
     let str = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp') || dpadActive.has('forward')) fwd += 1;
