@@ -8,47 +8,72 @@ import {
   createProductLabelTexture,
 } from './textures.js';
 
-export function createChiclesModel() {
+export function createChiclesModel(level = 1) {
+  const tier = level >= 5 ? 3 : level >= 3 ? 2 : 1;
   const group = new THREE.Group();
   group.name = 'producto-chicles';
+  group.userData.visualTier = tier;
 
   const boxTex = createChiclesBoxTexture();
   const boxMat = new THREE.MeshLambertMaterial({ map: boxTex });
   const packMat = new THREE.MeshLambertMaterial({ color: 0xf5c542 });
   const mintMat = new THREE.MeshLambertMaterial({ color: 0x38c994 });
   const redMat = new THREE.MeshLambertMaterial({ color: 0xd92b2b });
-
-  // Main display tray
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.18), boxMat);
-  tray.position.set(0, 0.04, 0);
-  tray.castShadow = true;
-  tray.receiveShadow = true;
-  group.add(tray);
-
-  // Back flap of the display box
-  const backFlap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.02), boxMat);
-  backFlap.position.set(0, 0.11, -0.08);
-  backFlap.rotation.x = -0.15;
-  backFlap.castShadow = true;
-  group.add(backFlap);
-
-  // Individual chicle packs sticking up
   const colors = [redMat, mintMat, packMat, redMat, mintMat];
-  for (let i = 0; i < 5; i++) {
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.09, 0.022), colors[i]);
-    pack.position.set(-0.085 + i * 0.042, 0.095, 0.01 + (i % 2) * 0.02);
-    pack.rotation.x = 0.12;
-    pack.rotation.z = (i - 2) * 0.04;
-    pack.castShadow = true;
-    group.add(pack);
+
+  if (tier === 1) {
+    // Nivel 1-2: chicles sueltos sobre la mesa
+    for (let i = 0; i < 3; i++) {
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.024, 0.08), colors[i]);
+      pack.position.set(-0.065 + i * 0.065, 0.014, (i % 2) * 0.03);
+      pack.rotation.y = (i - 1) * 0.25;
+      pack.castShadow = true;
+      group.add(pack);
+    }
+  } else {
+    // Nivel 3+: cajita exhibidora en el mostrador
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.18), boxMat);
+    tray.position.set(0, 0.04, 0);
+    tray.castShadow = true;
+    tray.receiveShadow = true;
+    group.add(tray);
+
+    const backFlap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.02), boxMat);
+    backFlap.position.set(0, 0.11, -0.08);
+    backFlap.rotation.x = -0.15;
+    backFlap.castShadow = true;
+    group.add(backFlap);
+
+    for (let i = 0; i < 5; i++) {
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.09, 0.022), colors[i]);
+      pack.position.set(-0.085 + i * 0.042, 0.095, 0.01 + (i % 2) * 0.02);
+      pack.rotation.x = 0.12;
+      pack.rotation.z = (i - 2) * 0.04;
+      pack.castShadow = true;
+      group.add(pack);
+    }
+
+    if (tier === 3) {
+      // Nivel 5+: segundo piso con paletas de colores
+      const topShelf = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.12), new THREE.MeshLambertMaterial({ color: 0xffe082 }));
+      topShelf.position.set(0, 0.21, -0.03);
+      group.add(topShelf);
+      for (let i = 0; i < 4; i++) {
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+        stick.position.set(-0.075 + i * 0.05, 0.27, -0.03);
+        const candy = new THREE.Mesh(new THREE.SphereGeometry(0.028, 7, 6), colors[i]);
+        candy.position.set(-0.075 + i * 0.05, 0.33, -0.03);
+        group.add(stick, candy);
+      }
+    }
   }
 
-  // Generous invisible tap target for mobile & desktop raycasting
+  // Hitbox proportional to tier
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.36, 0.28, 0.28),
+    new THREE.BoxGeometry(0.28, tier === 3 ? 0.38 : 0.22, 0.22),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitMesh.position.set(0, 0.11, 0);
+  hitMesh.position.set(0, tier === 3 ? 0.18 : 0.1, 0);
   hitMesh.userData.productId = 'chicles';
   group.add(hitMesh);
 
@@ -508,93 +533,189 @@ export function createAltarModel() {
   return altar;
 }
 
-export function createProductModel(product) {
+export function createProductModel(product, level = 1) {
   if (product.id === 'chicles') {
-    return createChiclesModel();
+    return createChiclesModel(level);
   }
 
+  const tier = level >= 5 ? 3 : level >= 3 ? 2 : 1;
   const group = new THREE.Group();
   group.name = `producto-${product.id}`;
+  group.userData.visualTier = tier;
 
   const labelTex = createProductLabelTexture(product.name.toUpperCase(), product.bgHex, product.stripeHex, `$${product.price}`);
   const mat = new THREE.MeshLambertMaterial({ map: labelTex });
   const accentMat = new THREE.MeshLambertMaterial({ color: product.stripeHex });
+  const rackMat = new THREE.MeshLambertMaterial({ color: 0x3b4454 });
+  const woodMat = new THREE.MeshLambertMaterial({ color: 0x8c5a32 });
 
-  if (product.id === 'refrescos') {
-    [-0.055, 0.055].forEach((bx) => {
-      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 6), mat);
-      bottle.position.set(bx, 0.11, 0);
-      bottle.castShadow = true;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.04, 6), accentMat);
-      cap.position.set(bx, 0.23, 0);
-      group.add(bottle, cap);
-    });
-  } else if (product.id === 'papitas') {
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.07), mat);
-    bag.position.set(0, 0.1, 0);
-    bag.rotation.x = -0.15;
-    bag.castShadow = true;
-    group.add(bag);
+  const buildSingleItem = (px = 0, py = 0, pz = 0) => {
+    if (product.id === 'refrescos') {
+      [-0.05, 0.05].forEach((bx) => {
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 7), mat);
+        bottle.position.set(px + bx, py + 0.11, pz);
+        bottle.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.04, 7), accentMat);
+        cap.position.set(px + bx, py + 0.23, pz);
+        group.add(bottle, cap);
+      });
+    } else if (product.id === 'papitas') {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.07), mat);
+      bag.position.set(px, py + 0.1, pz);
+      bag.rotation.x = -0.15;
+      bag.castShadow = true;
+      group.add(bag);
+    } else if (product.id === 'pan_dulce') {
+      const concha = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 0), mat);
+      concha.position.set(px, py + 0.06, pz);
+      group.add(concha);
+    } else if (product.id === 'tortillas') {
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 8), mat);
+      wrap.position.set(px, py + 0.035, pz);
+      wrap.castShadow = true;
+      group.add(wrap);
+    } else if (product.id === 'huevo') {
+      const carton = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.14), mat);
+      carton.position.set(px, py + 0.04, pz);
+      carton.castShadow = true;
+      group.add(carton);
+    } else if (product.id === 'veladoras') {
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.16, 7), mat);
+      glass.position.set(px, py + 0.08, pz);
+      const flame = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd147 }));
+      flame.position.set(px, py + 0.175, pz);
+      group.add(glass, flame);
+    } else {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.12), mat);
+      box.position.set(px, py + 0.06, pz);
+      box.castShadow = true;
+      group.add(box);
+    }
+  };
+
+  if (product.id === 'hielo' || product.id === 'refrescos' || product.id === 'micheladas') {
+    if (tier === 1) {
+      if (product.id === 'hielo') {
+        // Nevera de unicel blanca básica
+        const unicel = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.28), new THREE.MeshLambertMaterial({ color: 0xf4f7fa }));
+        unicel.position.set(0, 0.14, 0);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.3), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+        lid.position.set(0, 0.29, 0);
+        group.add(unicel, lid);
+      } else if (product.id === 'micheladas') {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.18, 7), mat);
+        cup.position.set(0, 0.09, 0);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.025, 7), new THREE.MeshLambertMaterial({ color: 0xd92b2b }));
+        rim.position.set(0, 0.18, 0);
+        group.add(cup, rim);
+      } else {
+        buildSingleItem(0, 0, 0);
+      }
+    } else if (tier === 2) {
+      // Hielera / cooler mediano en el piso
+      const bodyColor = product.id === 'hielo' ? 0x1e88e5 : product.id === 'refrescos' ? 0xd92b2b : 0xf59f00;
+      const cooler = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.44, 0.38), new THREE.MeshLambertMaterial({ color: bodyColor }));
+      cooler.position.set(0, 0.22, 0);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.4), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+      lid.position.set(0, 0.46, 0);
+      group.add(cooler, lid);
+      buildSingleItem(-0.1, 0.49, 0);
+      buildSingleItem(0.1, 0.49, 0);
+    } else {
+      // Nivel 5+: Refri vertical grande con puerta de vidrio iluminada
+      const frameColor = product.id === 'refrescos' ? 0xc92a2a : product.id === 'hielo' ? 0x1864ab : 0xd97706;
+      const fridgeBody = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.72, 0.56), new THREE.MeshLambertMaterial({ color: frameColor }));
+      fridgeBody.position.set(0, 0.86, 0);
+      const glassDoor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.3, 0.05), new THREE.MeshBasicMaterial({ color: 0xb8f3ff }));
+      glassDoor.position.set(0, 0.92, 0.27);
+      const header = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.06), mat);
+      header.position.set(0, 1.64, 0.27);
+      group.add(fridgeBody, glassDoor, header);
+    }
+  } else if (product.id === 'papitas' || product.id === 'jabon' || product.id === 'veladoras' || product.id === 'tortillas' || product.id === 'huevo') {
+    if (tier === 1) {
+      buildSingleItem(0, 0, 0);
+    } else if (tier === 2) {
+      // Estante mediano de 2 pisos en la tienda
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.86, 0.34), woodMat);
+      frame.position.set(0, 0.43, 0);
+      group.add(frame);
+      [0.44, 0.86].forEach((sy) => {
+        buildSingleItem(-0.14, sy, 0.04);
+        buildSingleItem(0.14, sy, 0.04);
+      });
+    } else {
+      // Nivel 5+: Exhibidor grande de 3 pisos estilo Sabritas/abarrotes
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.06), rackMat);
+      back.position.set(0, 0.75, -0.15);
+      const header = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.08), mat);
+      header.position.set(0, 1.58, -0.12);
+      group.add(back, header);
+      [0.35, 0.78, 1.2].forEach((sy) => {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.34), rackMat);
+        shelf.position.set(0, sy, 0);
+        group.add(shelf);
+        buildSingleItem(-0.2, sy + 0.02, 0.04);
+        buildSingleItem(0, sy + 0.02, 0.04);
+        buildSingleItem(0.2, sy + 0.02, 0.04);
+      });
+    }
   } else if (product.id === 'pan_dulce') {
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.16), new THREE.MeshLambertMaterial({ color: 0x7d522d }));
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.18), woodMat);
     basket.position.set(0, 0.035, 0);
     group.add(basket);
-    [-0.05, 0.05].forEach((px) => {
-      const concha = new THREE.Mesh(new THREE.DodecahedronGeometry(0.055, 0), mat);
-      concha.position.set(px, 0.08, 0);
-      group.add(concha);
-    });
-  } else if (product.id === 'tortillas') {
-    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 8), mat);
-    wrap.position.set(0, 0.035, 0);
-    wrap.castShadow = true;
-    group.add(wrap);
-  } else if (product.id === 'huevo') {
-    const carton = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.14), mat);
-    carton.position.set(0, 0.04, 0);
-    carton.castShadow = true;
-    group.add(carton);
+    buildSingleItem(-0.06, 0.04, 0);
+    buildSingleItem(0.06, 0.04, 0);
+    if (tier >= 2) {
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.16, 0.19), new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.35 }));
+      glass.position.set(0, 0.12, 0);
+      group.add(glass);
+    }
+    if (tier === 3) {
+      const topTray = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.16), woodMat);
+      topTray.position.set(0, 0.22, 0);
+      group.add(topTray);
+      buildSingleItem(-0.05, 0.24, 0);
+      buildSingleItem(0.05, 0.24, 0);
+    }
   } else if (product.id === 'recargas') {
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.06), mat);
-    stand.position.set(0, 0.09, 0);
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.01), new THREE.MeshBasicMaterial({ color: 0x5eff9e }));
-    screen.position.set(0, 0.12, 0.032);
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.12, tier >= 2 ? 0.22 : 0.16, 0.06), mat);
+    stand.position.set(0, tier >= 2 ? 0.11 : 0.08, 0);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.01), new THREE.MeshBasicMaterial({ color: tier === 3 ? 0x3bc9ff : 0x5eff9e }));
+    screen.position.set(0, 0.13, 0.032);
     group.add(stand, screen);
-  } else if (product.id === 'veladoras') {
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.16, 6), mat);
-    glass.position.set(0, 0.08, 0);
-    const flame = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd147 }));
-    flame.position.set(0, 0.175, 0);
-    group.add(glass, flame);
+    if (tier === 3) {
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 5), accentMat);
+      antenna.position.set(0.04, 0.26, 0);
+      group.add(antenna);
+    }
   } else if (product.id === 'elotes') {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 0.14, 6), accentMat);
-    cup.position.set(0, 0.07, 0);
-    const corn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.1, 6), mat);
-    corn.position.set(0, 0.16, 0);
-    group.add(cup, corn);
-  } else if (product.id === 'micheladas') {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.18, 7), mat);
-    cup.position.set(0, 0.09, 0);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.025, 7), new THREE.MeshLambertMaterial({ color: 0xd92b2b }));
-    rim.position.set(0, 0.18, 0);
-    const straw = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.12, 0.012), new THREE.MeshLambertMaterial({ color: 0x38e54d }));
-    straw.position.set(0.02, 0.22, 0);
-    straw.rotation.z = -0.2;
-    group.add(cup, rim, straw);
-  } else {
-    // jabon, hielo, etc.
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.12), mat);
-    box.position.set(0, 0.06, 0);
-    box.castShadow = true;
-    group.add(box);
+    if (tier === 1) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 0.14, 6), accentMat);
+      cup.position.set(0, 0.07, 0);
+      const corn = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.1, 6), mat);
+      corn.position.set(0, 0.16, 0);
+      group.add(cup, corn);
+    } else {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.2, 8), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+      pot.position.set(0, 0.1, 0);
+      group.add(pot);
+      if (tier === 3) {
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 8), accentMat);
+        lid.position.set(0, 0.21, 0);
+        group.add(lid);
+      }
+    }
   }
 
-  // Generous tap target
+  // Proportional hitbox (never oversized on counter)
+  const hitW = tier >= 2 && (product.id === 'papitas' || product.id === 'hielo' || product.id === 'refrescos') ? 0.62 : 0.24;
+  const hitH = tier === 3 ? 1.55 : tier === 2 ? 0.85 : 0.26;
   const hitMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.26, 0.24),
+    new THREE.BoxGeometry(hitW, hitH, 0.34),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  hitMesh.position.set(0, 0.11, 0);
+  hitMesh.position.set(0, hitH * 0.5, 0);
   group.add(hitMesh);
 
   group.traverse((obj) => {

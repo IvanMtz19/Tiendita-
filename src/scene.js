@@ -373,7 +373,7 @@ export function createTienditaScene(canvas) {
 
   // --- PRODUCTOS EN EL MOSTRADOR Y ESTANTE ---
   const productMeshes = {};
-  const chicles = createChiclesModel();
+  let chicles = createChiclesModel(1);
   chicles.position.set(0.38, 0.97, 0.34);
   chicles.rotation.y = -0.25;
   exteriorRoot.add(chicles);
@@ -428,20 +428,43 @@ export function createTienditaScene(canvas) {
     micheladas: [0.58, 0.97, 0.48],
   };
 
-  function syncUnlockedProducts(unlockedIds, stockMap, layoutMap = {}) {
+  const floorEvolvedSlots = {
+    papitas: { x: -1.15, y: 0, z: 1.85, ry: Math.PI / 2 },
+    jabon: { x: -1.15, y: 0, z: 2.55, ry: Math.PI / 2 },
+    veladoras: { x: -0.55, y: 0, z: 2.55, ry: 0 },
+    tortillas: { x: 0.2, y: 0, z: 2.55, ry: 0 },
+    huevo: { x: 0.85, y: 0, z: 2.55, ry: 0 },
+    hielo: { x: 1.85, y: 0, z: 1.85, ry: -Math.PI / 2 },
+    refrescos: { x: 1.85, y: 0, z: 2.65, ry: -Math.PI / 2 },
+    micheladas: { x: 1.15, y: 0, z: 1.9, ry: -Math.PI / 2 },
+  };
+
+  function syncUnlockedProducts(unlockedIds, stockMap, layoutMap = {}, productLevels = {}) {
     PRODUCTS.forEach((prod) => {
-      if (prod.id === 'chicles') {
-        chicles.visible = (stockMap?.chicles ?? 1) > 0 && !layoutMap.chicles?.stored;
-        return;
-      }
-      const isUnlocked = unlockedIds.includes(prod.id);
-      if (isUnlocked && !productMeshes[prod.id]) {
-        const mesh = createProductModel(prod);
-        const [px, py, pz] = productSlots[prod.id] || [0, 0.97, 0.35];
-        mesh.position.set(px, py, pz);
+      const isUnlocked = prod.id === 'chicles' || unlockedIds.includes(prod.id);
+      const lvl = Math.max(1, Number(productLevels?.[prod.id]) || 1);
+      const tier = lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1;
+      const existing = productMeshes[prod.id];
+
+      if (isUnlocked && (!existing || existing.userData.visualTier !== tier)) {
+        if (existing) exteriorRoot.remove(existing);
+        const mesh = createProductModel(prod, lvl);
+        if (prod.id === 'chicles') {
+          chicles = mesh;
+        }
+        if (tier >= 2 && floorEvolvedSlots[prod.id]) {
+          defaultLayouts[prod.id] = { ...floorEvolvedSlots[prod.id] };
+        } else if (productSlots[prod.id]) {
+          const [px, py, pz] = productSlots[prod.id];
+          defaultLayouts[prod.id] = { x: px, y: py, z: pz, ry: 0 };
+        }
+        const def = defaultLayouts[prod.id] || { x: 0.38, y: 0.97, z: 0.34, ry: 0 };
+        mesh.position.set(def.x, def.y, def.z);
+        mesh.rotation.y = def.ry || 0;
         exteriorRoot.add(mesh);
         productMeshes[prod.id] = mesh;
       }
+
       if (productMeshes[prod.id]) {
         productMeshes[prod.id].visible = isUnlocked && (stockMap?.[prod.id] ?? 1) > 0 && !layoutMap[prod.id]?.stored;
       }

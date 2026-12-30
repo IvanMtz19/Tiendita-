@@ -223,7 +223,7 @@ function updateHUD() {
   shopOpenBtn.firstElementChild.textContent = gameState.shopOpen ? '🟢' : '🔴';
   shopOpenBtn.style.borderColor = gameState.shopOpen ? '#4be374' : '#e83b3b';
   setShopOpenVisual(gameState.shopOpen);
-  syncUnlockedProducts(gameState.unlocked, gameState.stock, gameState.layout);
+  syncUnlockedProducts(gameState.unlocked, gameState.stock, gameState.layout, gameState.productLevels);
   syncUpgrades(gameState.upgrades, gameState.layout);
   syncOrnaments(gameState.ornaments, gameState.layout);
   colonia.syncSecrets(gameState.secretsFound);
