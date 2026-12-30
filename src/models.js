@@ -96,37 +96,48 @@ export function createVecinoModel(variant = {}) {
   const pantsMat = new THREE.MeshLambertMaterial({ color: pants });
   const shoeMat = new THREE.MeshLambertMaterial({ color: 0x161414 });
 
-  // Legs (pivot at hip y = 0.72)
+  // Legs (pivot at hip y = 0.72) - PS2 low-poly tapered cylinders
   const leftLeg = new THREE.Group();
   leftLeg.position.set(-0.1, 0.72, 0);
-  const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.66, 0.16), pantsMat);
-  leftLegMesh.position.y = -0.33;
+  const leftLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.06, 0.64, 8), pantsMat);
+  leftLegMesh.position.y = -0.32;
   leftLegMesh.castShadow = true;
-  const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.22), shoeMat);
+  const leftShoe = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.08, 8), shoeMat);
   leftShoe.position.set(0, -0.68, 0.03);
+  leftShoe.scale.set(1, 1, 1.45);
   leftLeg.add(leftLegMesh, leftShoe);
   group.add(leftLeg);
 
   const rightLeg = new THREE.Group();
   rightLeg.position.set(0.1, 0.72, 0);
-  const rightLegMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.66, 0.16), pantsMat);
-  rightLegMesh.position.y = -0.33;
+  const rightLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.06, 0.64, 8), pantsMat);
+  rightLegMesh.position.y = -0.32;
   rightLegMesh.castShadow = true;
-  const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.22), shoeMat);
+  const rightShoe = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.08, 8), shoeMat);
   rightShoe.position.set(0, -0.68, 0.03);
+  rightShoe.scale.set(1, 1, 1.45);
   rightLeg.add(rightLegMesh, rightShoe);
   group.add(rightLeg);
 
-  // Torso + belt + optional tie/apron
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38 * bodyScale, 0.52, 0.22 * bodyScale), shirtMat);
+  // Torso + belt + neck - tapered PS2 barrel chest
+  const torso = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.195 * bodyScale, 0.158 * bodyScale, 0.52, 8),
+    shirtMat
+  );
+  torso.scale.set(1.05, 1, 0.72);
   torso.position.set(0, 0.98, 0);
   torso.castShadow = true;
   group.add(torso);
 
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.1, 7), skinMat);
+  neck.position.set(0, 1.26, 0);
+  group.add(neck);
+
   const belt = new THREE.Mesh(
-    new THREE.BoxGeometry(0.39 * bodyScale, 0.06, 0.23 * bodyScale),
+    new THREE.CylinderGeometry(0.165 * bodyScale, 0.165 * bodyScale, 0.06, 8),
     new THREE.MeshLambertMaterial({ color: 0x1a1715 })
   );
+  belt.scale.set(1.05, 1, 0.74);
   belt.position.set(0, 0.74, 0);
   group.add(belt);
 
@@ -180,39 +191,51 @@ export function createVecinoModel(variant = {}) {
     group.add(chain);
   }
 
-  // Arms (pivot at shoulder y = 1.2)
+  // Arms (pivot at shoulder y = 1.2) - PS2 short sleeve + forearm + rounded hand
   const leftArm = new THREE.Group();
-  leftArm.position.set(-0.26, 1.2, 0);
-  const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.44, 0.12), shirtMat);
-  leftArmMesh.position.y = -0.2;
-  leftArmMesh.castShadow = true;
-  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), skinMat);
-  leftHand.position.y = -0.45;
-  leftArm.add(leftArmMesh, leftHand);
+  leftArm.position.set(-0.235 * bodyScale, 1.19, 0);
+  const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.18, 7), shirtMat);
+  leftSleeve.position.y = -0.09;
+  leftSleeve.castShadow = true;
+  const leftForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.24, 7), skinMat);
+  leftForearm.position.y = -0.29;
+  leftForearm.castShadow = true;
+  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 5), skinMat);
+  leftHand.position.y = -0.43;
+  leftArm.add(leftSleeve, leftForearm, leftHand);
   group.add(leftArm);
 
   const rightArm = new THREE.Group();
-  rightArm.position.set(0.26, 1.2, 0);
-  const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.44, 0.12), shirtMat);
-  rightArmMesh.position.y = -0.2;
-  rightArmMesh.castShadow = true;
-  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), skinMat);
-  rightHand.position.y = -0.45;
-  rightArm.add(rightArmMesh, rightHand);
+  rightArm.position.set(0.235 * bodyScale, 1.19, 0);
+  const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.06, 0.18, 7), shirtMat);
+  rightSleeve.position.y = -0.09;
+  rightSleeve.castShadow = true;
+  const rightForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.24, 7), skinMat);
+  rightForearm.position.y = -0.29;
+  rightForearm.castShadow = true;
+  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 6, 5), skinMat);
+  rightHand.position.y = -0.43;
+  rightArm.add(rightSleeve, rightForearm, rightHand);
   group.add(rightArm);
 
-  // Head (6 materials so front face has pixel-art face)
-  const headMaterials = [
-    skinMat, // +x
-    skinMat, // -x
-    hairMat, // +y
-    skinMat, // -y
-    faceMats.calm, // +z (front)
-    hairMat, // -z (back)
-  ];
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.28, 0.26), headMaterials);
-  head.position.set(0, 1.4, 0);
-  head.castShadow = true;
+  // Head - PS2 octagonal cylinder + curved front face patch for expressions
+  const head = new THREE.Group();
+  head.position.set(0, 1.42, 0);
+  const headCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.132, 0.118, 0.27, 8),
+    [skinMat, hairMat, skinMat]
+  );
+  headCore.scale.set(0.96, 1, 1.05);
+  headCore.castShadow = true;
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.134, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.45), hairMat);
+  hairCap.position.y = 0.04;
+  const facePatch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.136, 0.122, 0.24, 8, 1, true, -Math.PI * 0.3, Math.PI * 0.6),
+    faceMats.calm
+  );
+  facePatch.scale.set(0.96, 1, 1.06);
+  head.add(headCore, hairCap, facePatch);
+  head.userData.facePatch = facePatch;
   group.add(head);
 
   if (hasCap) {

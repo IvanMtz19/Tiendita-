@@ -56,8 +56,8 @@ export function createTienditaScene(canvas) {
     const w = forced ? Math.max(window.innerWidth, window.innerHeight) : window.innerWidth;
     const h = forced ? Math.min(window.innerWidth, window.innerHeight) : window.innerHeight;
     const aspect = w / Math.max(1, h);
-    const targetH = 480;
-    const targetW = Math.max(320, Math.round(targetH * aspect));
+    const targetH = 540;
+    const targetW = Math.max(360, Math.round(targetH * aspect));
     renderer.setSize(targetW, targetH, false);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
@@ -225,6 +225,25 @@ export function createTienditaScene(canvas) {
   counterTop.castShadow = true;
   counterTop.receiveShadow = true;
   exteriorRoot.add(counterTop);
+
+  // Silla detrás del mostrador (para quedarse fijo si el jugador quiere)
+  const sillaGroup = new THREE.Group();
+  const chairMat = new THREE.MeshLambertMaterial({ color: 0x1fb8b2 });
+  const chairLegMat = new THREE.MeshLambertMaterial({ color: 0x2a2e38 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.4), chairMat);
+  seat.position.y = 0.46;
+  const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.05), chairMat);
+  backrest.position.set(0, 0.7, 0.18);
+  backrest.rotation.x = 0.08;
+  sillaGroup.add(seat, backrest);
+  [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.46, 6), chairLegMat);
+    leg.position.set(lx, 0.23, lz);
+    sillaGroup.add(leg);
+  });
+  sillaGroup.position.set(0, 0, 1.24);
+  sillaGroup.traverse((o) => { if (o.isMesh) o.userData.action = 'toggle_sit'; });
+  exteriorRoot.add(sillaGroup);
 
   // Interactive ABIERTO / CERRADO sign hanging in the ventanilla
   const openSignTex = createSignTexture('ABIERTO', 'BIENVENIDO');
@@ -1026,19 +1045,40 @@ export function createTienditaScene(canvas) {
 
   // --- CAMERA LOOK-AROUND & WALKING CONTROLS ---
   let cameraMode = 'counter'; // 'counter' | 'street' | 'interior'
+  let isSeated = false;
   let activeStoreId = null;
   let targetYaw = 0;
   let targetPitch = -0.06;
   let currentYaw = 0;
   let currentPitch = -0.06;
 
-  const COUNTER_POS = new THREE.Vector3(0, 1.48, 1.12);
+  const COUNTER_POS = new THREE.Vector3(0, 1.48, 1.55);
+  const SEATED_POS = new THREE.Vector3(0, 1.32, 1.18);
   const streetPos = new THREE.Vector3(0, 1.55, -1.6);
   const interiorPos = new THREE.Vector3(0, 1.55, 2.2);
 
-  const MAX_COUNTER_YAW = 0.72;
-  const MIN_PITCH = -0.38;
-  const MAX_PITCH = 0.32;
+  const MAX_COUNTER_YAW = 1.15;
+  const MIN_PITCH = -0.45;
+  const MAX_PITCH = 0.4;
+
+  function setSeated(val) {
+    isSeated = Boolean(val);
+    if (cameraMode === 'counter') {
+      if (isSeated) {
+        camera.position.copy(SEATED_POS);
+        targetYaw = 0;
+        targetPitch = -0.05;
+        currentYaw = 0;
+        currentPitch = -0.05;
+      } else {
+        camera.position.set(0, 1.48, 1.65);
+      }
+    }
+  }
+
+  function getSeated() {
+    return isSeated;
+  }
 
   function setCameraMode(mode, storeId = null) {
     cameraMode = mode;
@@ -1047,7 +1087,7 @@ export function createTienditaScene(canvas) {
     if (mode === 'counter') {
       exteriorRoot.visible = true;
       activeStoreId = null;
-      camera.position.copy(COUNTER_POS);
+      camera.position.copy(isSeated ? SEATED_POS : COUNTER_POS);
       targetYaw = 0;
       targetPitch = -0.06;
       currentYaw = 0;
@@ -1102,7 +1142,7 @@ export function createTienditaScene(canvas) {
   }
 
   function setLookDelta(dx, dy) {
-    if (cameraMode === 'counter' && !isShopExpanded) {
+    if (cameraMode === 'counter' && isSeated) {
       targetYaw = THREE.MathUtils.clamp(targetYaw + dx, -MAX_COUNTER_YAW, MAX_COUNTER_YAW);
     } else {
       targetYaw += dx;
@@ -1111,6 +1151,7 @@ export function createTienditaScene(canvas) {
   }
 
   function movePlayer(forward, strafe, dt) {
+    if (cameraMode === 'counter' && isSeated) return;
     const speed = cameraMode === 'street' ? 3.6 : 2.6;
     const sinY = Math.sin(currentYaw);
     const cosY = Math.cos(currentYaw);
@@ -1350,6 +1391,9 @@ export function createTienditaScene(canvas) {
     setAltarCandlesLit,
     setMaquinitaJammed,
     setTeleScreen,
+    sillaGroup,
+    setSeated,
+    getSeated,
     setCameraMode,
     getCameraMode,
     getNearbyStore,

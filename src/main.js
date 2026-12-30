@@ -98,6 +98,8 @@ const hintTextEl = document.getElementById('hint-text');
 
 const toggleModeBtn = document.getElementById('toggle-mode-btn');
 const toggleModeLabel = document.getElementById('toggle-mode-label');
+const sitBtn = document.getElementById('sit-btn');
+const sitLabel = document.getElementById('sit-label');
 const shopOpenBtn = document.getElementById('shop-open-btn');
 const shopOpenLabel = document.getElementById('shop-open-label');
 const moreMenuBtn = document.getElementById('more-menu-btn');
@@ -157,6 +159,9 @@ const {
   setAltarCandlesLit,
   setMaquinitaJammed,
   setTeleScreen,
+  sillaGroup,
+  setSeated,
+  getSeated,
   setCameraMode,
   getCameraMode,
   getNearbyStore,
@@ -219,8 +224,10 @@ function updateHUD() {
   colonia.syncSecrets(gameState.secretsFound);
   setSobrinoVisible(gameState.sobrinoHired);
   if (!inStartMenu && getCameraMode() === 'counter') {
-    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
+    streetDpad.classList.toggle('hidden', getSeated());
   }
+  sitBtn.classList.toggle('hidden', getCameraMode() !== 'counter');
+  sitLabel.textContent = getSeated() ? 'Pararse' : 'Sentarse';
 }
 
 // Start Menu & Entry / Exit Animations
@@ -236,7 +243,8 @@ function enterGameFromMenu() {
     startScreen.classList.add('hidden');
     startScreen.classList.remove('is-leaving');
     setCameraMode('counter');
-    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
+    streetDpad.classList.toggle('hidden', getSeated());
+    sitBtn.classList.remove('hidden');
     hudEl.classList.remove('is-hidden');
   }, 420);
 }
@@ -682,6 +690,9 @@ let dragOffsetZ = 0;
 function setOrganizeMode(active) {
   organizeMode = active;
   draggingArrangeId = null;
+  if (active && document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
   moreDrawer.classList.add('hidden');
   organizeBar.classList.toggle('hidden', !active);
   hintTextEl.classList.toggle('hidden', active);
@@ -786,14 +797,14 @@ function updateHintForMode() {
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
 
   if (mode === 'counter') {
-    if (gameState.upgrades.includes('local_ampliado')) {
-      hintTextEl.textContent = isTouch
-        ? 'Cruceta para caminar por tu local • Arrastra para mirar • Toca productos'
-        : 'WASD para caminar por tu local • Arrastra para mirar • Toca productos o letrero';
+    if (getSeated()) {
+      hintTextEl.textContent = 'Sentado en la silla del mostrador • Toca la silla o "Pararse" para caminar';
     } else if (isTouch) {
-      hintTextEl.textContent = 'Arrastra para mirar • Toca el producto que piden en el mostrador';
+      hintTextEl.textContent = 'Cruceta para caminar por tu tienda • Arrastra para mirar • Toca productos';
+    } else if (locked) {
+      hintTextEl.textContent = 'WASD para caminar • Ratón para mirar • Clic para interactuar • Esc para soltar';
     } else {
-      hintTextEl.textContent = 'Arrastra para mirar • Clic directo en el producto o letrero para interactuar';
+      hintTextEl.textContent = 'Clic para capturar ratón • WASD para caminar • Toca la silla para sentarte';
     }
   } else if (mode === 'street') {
     hintTextEl.textContent = isTouch
@@ -808,6 +819,20 @@ function updateHintForMode() {
   }
 }
 
+function toggleSit() {
+  if (getCameraMode() !== 'counter') return;
+  const next = !getSeated();
+  setSeated(next);
+  if (next && document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  sitLabel.textContent = next ? 'Pararse' : 'Sentarse';
+  streetDpad.classList.toggle('hidden', next);
+  updateHintForMode();
+}
+
+sitBtn.addEventListener('click', toggleSit);
+
 toggleModeBtn.addEventListener('click', () => {
   const mode = getCameraMode();
   const next = mode === 'counter' ? 'street' : 'counter';
@@ -816,12 +841,14 @@ toggleModeBtn.addEventListener('click', () => {
   }
   setCameraMode(next);
   speechBubble.classList.add('hidden');
+  sitBtn.classList.toggle('hidden', next !== 'counter');
   if (next === 'street') {
     toggleModeLabel.textContent = 'Mostrador';
     streetDpad.classList.remove('hidden');
+    storePromptEl.classList.add('hidden');
   } else {
     toggleModeLabel.textContent = 'Calle';
-    streetDpad.classList.toggle('hidden', !gameState.upgrades.includes('local_ampliado'));
+    streetDpad.classList.toggle('hidden', getSeated());
     storePromptEl.classList.add('hidden');
   }
   updateHintForMode();
@@ -1258,7 +1285,11 @@ function setVecinoMood(v, mood) {
   const { head } = v.mesh.userData.parts;
   const faceMats = v.mesh.userData.faceMats;
   if (head && faceMats && faceMats[mood]) {
-    head.material[4] = faceMats[mood];
+    if (head.userData.facePatch) {
+      head.userData.facePatch.material = faceMats[mood];
+    } else if (Array.isArray(head.material)) {
+      head.material[4] = faceMats[mood];
+    }
   }
 }
 
@@ -1739,6 +1770,12 @@ function raycastAndDispatch(ndcX, ndcY) {
     }
   }
 
+  const chairHits = raycaster.intersectObject(sillaGroup, true);
+  if (chairHits.length > 0) {
+    toggleSit();
+    return true;
+  }
+
   const signHits = raycaster.intersectObject(signMesh, false);
   if (signHits.length > 0 && signHits[0].object.userData.action === 'toggle_open') {
     toggleShopOpen();
@@ -1765,24 +1802,27 @@ function raycastAndDispatch(ndcX, ndcY) {
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
-  crosshairEl.classList.toggle('hidden', !locked || getCameraMode() === 'counter');
+  crosshairEl.classList.toggle('hidden', !locked);
   updateHintForMode();
 });
 
-// Desktop: capture mouse ONLY when in street or interior mode
+// Desktop: capture mouse when walking (inside shop or street) & interact with crosshair
 canvas.addEventListener('click', (e) => {
   if (window.matchMedia('(pointer: coarse)').matches) return;
-  if (shopDialog.open || minigameDialog.open) return;
-  if (getCameraMode() === 'counter') return;
+  if (shopDialog.open || minigameDialog.open || organizeMode) return;
+  if (getCameraMode() === 'counter' && getSeated()) return;
 
-  if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+  if (document.pointerLockElement === canvas) {
+    raycastAndDispatch(0, 0);
+  } else if (canvas.requestPointerLock) {
     canvas.requestPointerLock();
   }
 });
 
-// Desktop: free mouse-look when pointer is locked in street/interior
+// Desktop: free mouse-look when pointer is locked
 document.addEventListener('mousemove', (e) => {
-  if (document.pointerLockElement !== canvas || getCameraMode() === 'counter') return;
+  if (document.pointerLockElement !== canvas) return;
+  if (getCameraMode() === 'counter' && getSeated()) return;
   setLookDelta(-e.movementX * 0.0026, -e.movementY * 0.0022);
 });
 
