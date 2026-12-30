@@ -13,37 +13,50 @@
     <div class="hud" role="region" aria-label="Estado de la tienda">
       <header class="hud-top">
         <div class="hud-stats">
-          <div class="money-badge" aria-live="polite">
-            <span class="label">CAJA</span>
+          <div class="stat-pill" aria-live="polite">
+            <span class="stat-ico" aria-hidden="true">💵</span>
             <span id="pesos-display" class="amount">$0</span>
           </div>
-          <div class="share-badge" aria-live="polite">
-            <span class="label">CLIENTELA</span>
+          <div class="stat-pill" aria-live="polite">
+            <span class="stat-ico" aria-hidden="true">👥</span>
             <span id="share-display" class="share-val">16%</span>
           </div>
-          <div class="share-badge" aria-live="polite">
-            <span class="label">REP</span>
+          <div class="stat-pill" aria-live="polite">
+            <span class="stat-ico" aria-hidden="true">⭐</span>
             <span id="rep-display" class="share-val">50%</span>
           </div>
-          <div class="share-badge" aria-live="polite">
-            <span class="label">HORA</span>
+          <div class="stat-pill" aria-live="polite">
+            <span class="stat-ico" aria-hidden="true">🕒</span>
             <span id="time-phase-display" class="share-val">Día</span>
           </div>
         </div>
+
         <div class="hud-actions">
-          <button id="shop-open-btn" type="button" class="retro-btn">Abierta</button>
-          <button id="organize-btn" type="button" class="retro-btn">Acomodar</button>
-          <button id="delivery-btn" type="button" class="retro-btn">Encargo</button>
-          <button id="minigames-btn" type="button" class="retro-btn">Minijuegos</button>
-          <button id="shop-panel-btn" type="button" class="retro-btn">Surtir y mejoras</button>
-          <button id="brightness-btn" type="button" class="retro-btn">Brillo</button>
-          <button id="profanity-btn" type="button" class="retro-btn">Groserías: SÍ</button>
-          <button id="toggle-mode-btn" type="button" class="retro-btn">Salir a la calle</button>
+          <button id="shop-open-btn" type="button" class="icon-pill-btn" aria-label="Abrir o cerrar tienda">
+            <span aria-hidden="true">🟢</span><span id="shop-open-label">Abierta</span>
+          </button>
+          <button id="shop-panel-btn" type="button" class="icon-pill-btn" aria-label="Catálogo y surtido">
+            <span aria-hidden="true">🛒</span><span>Tienda</span>
+          </button>
+          <button id="toggle-mode-btn" type="button" class="icon-pill-btn" aria-label="Salir a la calle o ir al mostrador">
+            <span aria-hidden="true">🚶</span><span id="toggle-mode-label">Calle</span>
+          </button>
+          <button id="more-menu-btn" type="button" class="icon-pill-btn" aria-label="Más opciones">
+            <span aria-hidden="true">☰</span>
+          </button>
         </div>
       </header>
 
+      <div id="more-drawer" class="more-drawer hidden" role="menu" aria-label="Opciones">
+        <button id="organize-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🪑</span><span>Acomodar</span></button>
+        <button id="delivery-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">📦</span><span id="delivery-btn-label">Encargo</span></button>
+        <button id="minigames-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🎮</span><span>Juegos</span></button>
+        <button id="brightness-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">☀️</span><span>Brillo</span></button>
+        <button id="profanity-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">💬</span><span id="profanity-label">Modismos: SÍ</span></button>
+      </div>
+
       <div id="brightness-bar" class="brightness-bar hidden" role="region" aria-label="Control de brillo">
-        <label for="brightness-range">Brillo:</label>
+        <label for="brightness-range">☀️ Brillo:</label>
         <input id="brightness-range" type="range" min="0.7" max="1.8" step="0.05" value="1.25" />
         <span id="brightness-val">125%</span>
       </div>
@@ -79,7 +92,7 @@
         <button type="button" class="dpad-btn dpad-down" data-move="backward" aria-label="Retroceder">▼</button>
       </div>
 
-      <div id="store-prompt" class="store-prompt hidden" role="region" aria-label="Acciones de tienda visitable">
+      <div id="store-prompt" class="store-prompt hidden" role="region" aria-label="Acciones cercanas">
         <button id="deliver-here-btn" type="button" class="retro-btn btn-accept hidden">Entregar encargo</button>
         <button id="vendor-buy-btn" type="button" class="retro-btn hidden">Comprar al ambulante ($20)</button>
         <button id="enter-store-btn" type="button" class="retro-btn hidden">Entrar</button>
@@ -90,16 +103,12 @@
       </div>
 
       <div id="organize-bar" class="organize-bar hidden" role="region" aria-label="Organizar tienda">
-        <span id="org-selected-label" class="org-label">Toca un mueble o producto</span>
+        <span id="org-selected-label" class="org-label">Arrastra un mueble, adorno o producto para moverlo</span>
         <div class="org-controls">
-          <button type="button" class="retro-btn" data-org-move="left" aria-label="Mover izquierda">◀</button>
-          <button type="button" class="retro-btn" data-org-move="up" aria-label="Mover adelante">▲</button>
-          <button type="button" class="retro-btn" data-org-move="down" aria-label="Mover atrás">▼</button>
-          <button type="button" class="retro-btn" data-org-move="right" aria-label="Mover derecha">▶</button>
-          <button type="button" class="retro-btn" id="org-rotate-btn">Girar</button>
-          <button type="button" class="retro-btn" id="org-store-btn">Guardar</button>
-          <button type="button" class="retro-btn" id="org-restore-btn">Sacar todos</button>
-          <button type="button" class="retro-btn btn-accept" id="org-done-btn">Listo</button>
+          <button type="button" class="retro-btn" id="org-rotate-btn">🔄 Girar</button>
+          <button type="button" class="retro-btn" id="org-store-btn">📥 Guardar</button>
+          <button type="button" class="retro-btn" id="org-restore-btn">📤 Sacar todos</button>
+          <button type="button" class="retro-btn btn-accept" id="org-done-btn">✓ Listo</button>
         </div>
       </div>
 
@@ -110,22 +119,32 @@
 
     <dialog id="shop-dialog" class="shop-dialog" aria-labelledby="shop-dialog-title">
       <div class="shop-dialog-header">
-        <h2 id="shop-dialog-title">Surtido y mejoras</h2>
-        <button id="close-shop-btn" type="button" class="retro-btn" aria-label="Cerrar">X</button>
+        <h2 id="shop-dialog-title">Catálogo de la Tiendita</h2>
+        <button id="close-shop-btn" type="button" class="retro-btn" aria-label="Cerrar">✕</button>
       </div>
-      <div id="sobrino-section" class="sobrino-section"></div>
-      <h3 class="dialog-subtitle">Mejoras y adornos de la tienda</h3>
-      <div id="upgrades-list" class="products-list"></div>
-      <h3 class="dialog-subtitle">Catálogo de adornos colocables</h3>
-      <div id="ornaments-list" class="products-list"></div>
-      <h3 class="dialog-subtitle">Productos e inventario</h3>
-      <div id="products-list" class="products-list"></div>
+
+      <div class="catalog-preview">
+        <canvas id="preview-canvas" class="preview-canvas" width="192" height="128" aria-label="Vista 3D del artículo"></canvas>
+        <div class="preview-info">
+          <span id="preview-title" class="preview-title">Chicles</span>
+          <p id="preview-desc" class="preview-desc">Selecciona un artículo abajo para verlo en 3D.</p>
+          <button id="preview-buy-btn" type="button" class="retro-btn btn-accept">Surtir</button>
+        </div>
+      </div>
+
+      <div class="catalog-tabs" role="tablist">
+        <button type="button" class="retro-btn tab-btn is-active" data-tab="products">🛒 Productos</button>
+        <button type="button" class="retro-btn tab-btn" data-tab="upgrades">⚡ Mejoras</button>
+        <button type="button" class="retro-btn tab-btn" data-tab="ornaments">🎨 Adornos</button>
+      </div>
+
+      <div id="catalog-grid" class="catalog-grid"></div>
     </dialog>
 
     <dialog id="minigame-dialog" class="shop-dialog" aria-labelledby="mg-dialog-title">
       <div class="shop-dialog-header">
         <h2 id="mg-dialog-title">Minijuegos</h2>
-        <button id="close-mg-btn" type="button" class="retro-btn" aria-label="Cerrar">X</button>
+        <button id="close-mg-btn" type="button" class="retro-btn" aria-label="Cerrar">✕</button>
       </div>
       <div id="mg-body"></div>
     </dialog>

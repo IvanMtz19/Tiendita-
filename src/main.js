@@ -7,6 +7,7 @@ import { NEIGHBORS, pickDialogue } from './data/dialogues.js';
 import { EVENTS } from './data/events.js';
 import { loadGameState, saveGameState, getShopGrowthInfo } from './state.js';
 import { mountMinigames } from './minigames.js';
+import { createPreview3D, getItemBadgeSvg } from './preview3d.js';
 
 const canvas = document.getElementById('game-canvas');
 const crosshairEl = document.getElementById('crosshair');
@@ -50,7 +51,12 @@ const floatingGainEl = document.getElementById('floating-gain');
 const hintTextEl = document.getElementById('hint-text');
 
 const toggleModeBtn = document.getElementById('toggle-mode-btn');
+const toggleModeLabel = document.getElementById('toggle-mode-label');
 const shopOpenBtn = document.getElementById('shop-open-btn');
+const shopOpenLabel = document.getElementById('shop-open-label');
+const moreMenuBtn = document.getElementById('more-menu-btn');
+const moreDrawer = document.getElementById('more-drawer');
+const deliveryBtnLabel = document.getElementById('delivery-btn-label');
 const organizeBtn = document.getElementById('organize-btn');
 const organizeBar = document.getElementById('organize-bar');
 const orgSelectedLabel = document.getElementById('org-selected-label');
@@ -59,13 +65,15 @@ const orgStoreBtn = document.getElementById('org-store-btn');
 const orgRestoreBtn = document.getElementById('org-restore-btn');
 const orgDoneBtn = document.getElementById('org-done-btn');
 const profanityBtn = document.getElementById('profanity-btn');
+const profanityLabel = document.getElementById('profanity-label');
 const shopPanelBtn = document.getElementById('shop-panel-btn');
 const shopDialog = document.getElementById('shop-dialog');
 const closeShopBtn = document.getElementById('close-shop-btn');
-const sobrinoSection = document.getElementById('sobrino-section');
-const upgradesList = document.getElementById('upgrades-list');
-const ornamentsList = document.getElementById('ornaments-list');
-const productsList = document.getElementById('products-list');
+const previewCanvas = document.getElementById('preview-canvas');
+const previewTitle = document.getElementById('preview-title');
+const previewDesc = document.getElementById('preview-desc');
+const previewBuyBtn = document.getElementById('preview-buy-btn');
+const catalogGrid = document.getElementById('catalog-grid');
 const streetDpad = document.getElementById('street-dpad');
 
 const gameState = loadGameState();
@@ -86,6 +94,7 @@ const {
   defaultLayouts,
   getArrangeableObjects,
   isValidShopPlacement,
+  getPointerPlaneHit,
   setSobrinoVisible,
   setShopOpenVisual,
   setCameraMode,
@@ -123,8 +132,9 @@ function updateHUD() {
   const { share } = getShopGrowthInfo(gameState);
   shareDisplay.textContent = `${Math.round(share * 100)}%`;
   repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
-  profanityBtn.textContent = `Groserías: ${gameState.groserias ? 'SÍ' : 'NO'}`;
-  shopOpenBtn.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
+  profanityLabel.textContent = `Modismos: ${gameState.groserias ? 'SÍ' : 'NO'}`;
+  shopOpenLabel.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
+  shopOpenBtn.firstElementChild.textContent = gameState.shopOpen ? '🟢' : '🔴';
   shopOpenBtn.style.borderColor = gameState.shopOpen ? '#4be374' : '#e83b3b';
   setShopOpenVisual(gameState.shopOpen);
   syncUnlockedProducts(gameState.unlocked, gameState.stock, gameState.layout);
@@ -133,6 +143,10 @@ function updateHUD() {
   colonia.syncSecrets(gameState.secretsFound);
   setSobrinoVisible(gameState.sobrinoHired);
 }
+
+moreMenuBtn.addEventListener('click', () => {
+  moreDrawer.classList.toggle('hidden');
+});
 updateHUD();
 
 // Retro Web Audio chimes
@@ -217,163 +231,159 @@ function triggerFloatingGain(text, color = '#69f09c') {
   floatingGainEl.classList.add('animate');
 }
 
-// Shop Dialog (Surtido y mejoras)
+// Visual 3D Catalog Dialog
+const preview3d = createPreview3D(previewCanvas);
+let activeCatalogTab = 'products';
+let selectedCatalogId = 'chicles';
+
+shopDialog.querySelectorAll('.tab-btn').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    activeCatalogTab = tab.dataset.tab;
+    shopDialog.querySelectorAll('.tab-btn').forEach((t) => t.classList.toggle('is-active', t === tab));
+    if (activeCatalogTab === 'products') selectedCatalogId = 'chicles';
+    else if (activeCatalogTab === 'upgrades') selectedCatalogId = 'sobrino';
+    else selectedCatalogId = ORNAMENTS[0].id;
+    renderShopDialog();
+  });
+});
+
 function renderShopDialog() {
-  if (gameState.sobrinoHired) {
-    sobrinoSection.innerHTML = `
-      <div class="product-info">
-        <span class="product-title">El Sobrino (Contratado)</span>
-        <span class="product-meta">Despacha automáticamente cada ${SOBRINO_INTERVAL_SEC}s cuando hay inventario.</span>
-      </div>
-    `;
-  } else {
-    const canHire = gameState.pesos >= SOBRINO_COST;
-    sobrinoSection.innerHTML = `
-      <div class="product-info">
-        <span class="product-title">Contratar al Sobrino</span>
-        <span class="product-meta">Despacha solo a los vecinos ($${SOBRINO_COST})</span>
-      </div>
-      <button type="button" id="hire-sobrino-btn" class="retro-btn" ${canHire ? '' : 'disabled'}>
-        Contratar $${SOBRINO_COST}
-      </button>
-    `;
-    const hireBtn = document.getElementById('hire-sobrino-btn');
-    if (hireBtn) {
-      hireBtn.addEventListener('click', () => {
-        if (gameState.pesos < SOBRINO_COST || gameState.sobrinoHired) return;
+  const extraBatch = gameState.upgrades.includes('estantes') ? 4 : 0;
+  catalogGrid.innerHTML = '';
+
+  let items = [];
+  if (activeCatalogTab === 'products') {
+    items = PRODUCTS.map((p) => {
+      const unlocked = gameState.unlocked.includes(p.id);
+      const stock = gameState.stock[p.id] ?? 0;
+      const batchCost = p.cost * p.batchSize;
+      const batchQty = p.batchSize + extraBatch;
+      return {
+        id: p.id,
+        cat: 'product',
+        name: p.name,
+        owned: unlocked,
+        sub: unlocked ? `Stock: ${stock}` : `Desbl. $${p.unlockCost}`,
+        desc: unlocked
+          ? `Vende a $${p.price} c/u • Inventario: ${stock} • Surtir ${batchQty} pzas cuesta $${batchCost}.`
+          : `Se vende a $${p.price} c/u • Desbloquear incluye ${p.initialStock} pzas.`,
+        btnLabel: unlocked ? `Surtir ${batchQty} ($${batchCost})` : `Desbloquear ($${p.unlockCost})`,
+        canBuy: unlocked ? gameState.pesos >= batchCost : gameState.pesos >= p.unlockCost,
+        onBuy: () => {
+          if (unlocked) {
+            if (gameState.pesos < batchCost) return;
+            gameState.pesos -= batchCost;
+            gameState.stock[p.id] = (gameState.stock[p.id] || 0) + batchQty;
+          } else {
+            if (gameState.pesos < p.unlockCost) return;
+            gameState.pesos -= p.unlockCost;
+            gameState.unlocked.push(p.id);
+            gameState.stock[p.id] = p.initialStock;
+          }
+          saveGameState(gameState);
+          updateHUD();
+          renderShopDialog();
+          playCoinSound();
+        },
+      };
+    });
+  } else if (activeCatalogTab === 'upgrades') {
+    const sobrinoItem = {
+      id: 'sobrino',
+      cat: 'upgrade',
+      name: 'El Sobrino',
+      owned: gameState.sobrinoHired,
+      sub: gameState.sobrinoHired ? 'Contratado' : `$${SOBRINO_COST}`,
+      desc: `Despacha automáticamente cada ${SOBRINO_INTERVAL_SEC}s cuando hay inventario.`,
+      btnLabel: gameState.sobrinoHired ? 'Contratado ✓' : `Contratar ($${SOBRINO_COST})`,
+      canBuy: !gameState.sobrinoHired && gameState.pesos >= SOBRINO_COST,
+      onBuy: () => {
+        if (gameState.sobrinoHired || gameState.pesos < SOBRINO_COST) return;
         gameState.pesos -= SOBRINO_COST;
         gameState.sobrinoHired = true;
         saveGameState(gameState);
         updateHUD();
         renderShopDialog();
-      });
-    }
+        playCoinSound();
+      },
+    };
+    const upgItems = UPGRADES.map((u) => {
+      const owned = gameState.upgrades.includes(u.id);
+      return {
+        id: u.id,
+        cat: 'upgrade',
+        name: u.name,
+        owned,
+        sub: owned ? 'Instalado ✓' : `$${u.cost}`,
+        desc: u.benefit,
+        btnLabel: owned ? 'Instalado ✓' : `Comprar ($${u.cost})`,
+        canBuy: !owned && gameState.pesos >= u.cost,
+        onBuy: () => {
+          if (owned || gameState.pesos < u.cost) return;
+          gameState.pesos -= u.cost;
+          gameState.upgrades.push(u.id);
+          if (u.id === 'altar_pro') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 5);
+          saveGameState(gameState);
+          updateHUD();
+          renderShopDialog();
+          playCoinSound();
+        },
+      };
+    });
+    items = [sobrinoItem, ...upgItems];
+  } else {
+    items = ORNAMENTS.map((o) => {
+      const owned = gameState.ornaments.includes(o.id);
+      return {
+        id: o.id,
+        cat: 'ornament',
+        name: o.name,
+        owned,
+        sub: owned ? 'Colocado ✓' : `$${o.cost}`,
+        desc: o.benefit,
+        btnLabel: owned ? 'Colocado ✓' : `Comprar ($${o.cost})`,
+        canBuy: !owned && gameState.pesos >= o.cost,
+        onBuy: () => {
+          if (owned || gameState.pesos < o.cost) return;
+          gameState.pesos -= o.cost;
+          gameState.ornaments.push(o.id);
+          if (o.id === 'posters') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 3);
+          if (o.id === 'planta_interior') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
+          saveGameState(gameState);
+          updateHUD();
+          renderShopDialog();
+          playCoinSound();
+        },
+      };
+    });
   }
 
-  // Render Upgrades
-  upgradesList.innerHTML = '';
-  UPGRADES.forEach((upg) => {
-    const owned = gameState.upgrades.includes(upg.id);
-    const row = document.createElement('div');
-    row.className = 'product-row';
+  let selected = items.find((it) => it.id === selectedCatalogId) || items[0];
+  selectedCatalogId = selected.id;
 
-    const info = document.createElement('div');
-    info.className = 'product-info';
-    info.innerHTML = `
-      <span class="product-title">${upg.name}${owned ? ' (Instalado)' : ''}</span>
-      <span class="product-meta">${upg.benefit}</span>
+  preview3d.showItem(selected.id, selected.cat);
+  previewTitle.textContent = selected.name;
+  previewDesc.textContent = selected.desc;
+  previewBuyBtn.textContent = selected.btnLabel;
+  previewBuyBtn.disabled = !selected.canBuy;
+  previewBuyBtn.onclick = selected.onBuy;
+
+  items.forEach((it) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'catalog-card';
+    if (it.id === selected.id) card.classList.add('is-selected');
+    if (it.owned && it.cat !== 'product') card.classList.add('is-owned');
+    card.innerHTML = `
+      <span class="card-icon" aria-hidden="true">${getItemBadgeSvg(it.id)}</span>
+      <span class="card-name">${it.name}</span>
+      <span class="card-sub">${it.sub}</span>
     `;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'retro-btn';
-    btn.textContent = owned ? 'Listo' : `Comprar $${upg.cost}`;
-    btn.disabled = owned || gameState.pesos < upg.cost;
-    btn.addEventListener('click', () => {
-      if (owned || gameState.pesos < upg.cost) return;
-      gameState.pesos -= upg.cost;
-      gameState.upgrades.push(upg.id);
-      if (upg.id === 'altar_pro') {
-        gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 5);
-      }
-      saveGameState(gameState);
-      updateHUD();
+    card.addEventListener('click', () => {
+      selectedCatalogId = it.id;
       renderShopDialog();
-      playCoinSound();
     });
-
-    row.append(info, btn);
-    upgradesList.appendChild(row);
-  });
-
-  // Render Ornaments Catalog
-  ornamentsList.innerHTML = '';
-  ORNAMENTS.forEach((orn) => {
-    const owned = gameState.ornaments.includes(orn.id);
-    const row = document.createElement('div');
-    row.className = 'product-row';
-
-    const info = document.createElement('div');
-    info.className = 'product-info';
-    info.innerHTML = `
-      <span class="product-title">${orn.name}${owned ? ' (Colocado)' : ''}</span>
-      <span class="product-meta">${orn.benefit}</span>
-    `;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'retro-btn';
-    btn.textContent = owned ? 'Listo' : `Comprar $${orn.cost}`;
-    btn.disabled = owned || gameState.pesos < orn.cost;
-    btn.addEventListener('click', () => {
-      if (owned || gameState.pesos < orn.cost) return;
-      gameState.pesos -= orn.cost;
-      gameState.ornaments.push(orn.id);
-      if (orn.id === 'posters') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 3);
-      if (orn.id === 'planta_interior') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
-      saveGameState(gameState);
-      updateHUD();
-      renderShopDialog();
-      playCoinSound();
-    });
-
-    row.append(info, btn);
-    ornamentsList.appendChild(row);
-  });
-
-  const extraBatch = gameState.upgrades.includes('estantes') ? 4 : 0;
-
-  productsList.innerHTML = '';
-  PRODUCTS.forEach((prod) => {
-    const row = document.createElement('div');
-    row.className = 'product-row';
-    const isUnlocked = gameState.unlocked.includes(prod.id);
-    const stock = gameState.stock[prod.id] ?? 0;
-    const batchCost = prod.cost * prod.batchSize;
-    const batchQty = prod.batchSize + extraBatch;
-
-    const info = document.createElement('div');
-    info.className = 'product-info';
-    info.innerHTML = `
-      <span class="product-title">${prod.name} ($${prod.price} c/u)</span>
-      <span class="product-meta">${
-        isUnlocked
-          ? `Inventario: ${stock} | Surtir ${batchQty}: $${batchCost}`
-          : `Bloqueado • Desbloquear incluye ${prod.initialStock} pzas`
-      }</span>
-    `;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'retro-btn';
-
-    if (isUnlocked) {
-      btn.textContent = `Surtir $${batchCost}`;
-      btn.disabled = gameState.pesos < batchCost;
-      btn.addEventListener('click', () => {
-        if (gameState.pesos < batchCost) return;
-        gameState.pesos -= batchCost;
-        gameState.stock[prod.id] = (gameState.stock[prod.id] || 0) + batchQty;
-        saveGameState(gameState);
-        updateHUD();
-        renderShopDialog();
-      });
-    } else {
-      btn.textContent = `Desbloquear $${prod.unlockCost}`;
-      btn.disabled = gameState.pesos < prod.unlockCost;
-      btn.addEventListener('click', () => {
-        if (gameState.pesos < prod.unlockCost) return;
-        gameState.pesos -= prod.unlockCost;
-        gameState.unlocked.push(prod.id);
-        gameState.stock[prod.id] = prod.initialStock;
-        saveGameState(gameState);
-        updateHUD();
-        renderShopDialog();
-      });
-    }
-
-    row.append(info, btn);
-    productsList.appendChild(row);
+    catalogGrid.appendChild(card);
   });
 }
 
@@ -381,13 +391,18 @@ shopPanelBtn.addEventListener('click', () => {
   if (document.pointerLockElement === canvas && document.exitPointerLock) {
     document.exitPointerLock();
   }
+  moreDrawer.classList.add('hidden');
   renderShopDialog();
   shopDialog.showModal();
+  preview3d.startLoop();
 });
 
 closeShopBtn.addEventListener('click', () => {
+  preview3d.stopLoop();
   shopDialog.close();
 });
+
+shopDialog.addEventListener('close', () => preview3d.stopLoop());
 
 const minigames = mountMinigames({
   dialogEl: minigameDialog,
@@ -433,24 +448,27 @@ heistBodegaBtn.addEventListener('click', () => {
   minigames.start('robo');
 });
 
-// Organize Mode (mover, girar, guardar estantes, refri y productos sin tapar puerta ni ventanilla)
+// Organize Mode (arrastrar en 3D, girar, guardar estantes, refri, adornos y productos sin tapar puerta ni ventanilla)
 let organizeMode = false;
 let selectedArrangeId = null;
+let draggingArrangeId = null;
 
 function setOrganizeMode(active) {
   organizeMode = active;
+  draggingArrangeId = null;
+  moreDrawer.classList.add('hidden');
   organizeBar.classList.toggle('hidden', !active);
   organizeBtn.style.borderColor = active ? '#4be374' : '';
   if (!active) {
     selectedArrangeId = null;
-    orgSelectedLabel.textContent = 'Toca un mueble o producto';
+    orgSelectedLabel.textContent = 'Arrastra un mueble, adorno o producto';
   } else {
     if (getCameraMode() !== 'counter') {
       setCameraMode('counter');
-      toggleModeBtn.textContent = 'Salir a la calle';
+      toggleModeLabel.textContent = 'Calle';
       streetDpad.classList.add('hidden');
     }
-    orgSelectedLabel.textContent = 'Toca un producto, refri o estante para moverlo';
+    orgSelectedLabel.textContent = 'Toca y arrastra un producto, mueble o adorno';
   }
 }
 
@@ -464,32 +482,6 @@ function getLayoutEntry(id) {
   }
   return gameState.layout[id];
 }
-
-organizeBar.querySelectorAll('[data-org-move]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    if (!selectedArrangeId) return;
-    const entry = getLayoutEntry(selectedArrangeId);
-    const step = 0.14;
-    let nx = entry.x;
-    let nz = entry.z;
-    const dir = btn.dataset.orgMove;
-    if (dir === 'left') nx -= step;
-    if (dir === 'right') nx += step;
-    if (dir === 'up') nz -= step;
-    if (dir === 'down') nz += step;
-
-    const check = isValidShopPlacement(selectedArrangeId, nx, nz);
-    if (!check.ok) {
-      playBuzzSound();
-      hintTextEl.textContent = check.reason;
-      return;
-    }
-    entry.x = Number(nx.toFixed(2));
-    entry.z = Number(nz.toFixed(2));
-    saveGameState(gameState);
-    updateHUD();
-  });
-});
 
 orgRotateBtn.addEventListener('click', () => {
   if (!selectedArrangeId) return;
@@ -579,10 +571,10 @@ toggleModeBtn.addEventListener('click', () => {
   setCameraMode(next);
   speechBubble.classList.add('hidden');
   if (next === 'street') {
-    toggleModeBtn.textContent = 'Ir al mostrador';
+    toggleModeLabel.textContent = 'Mostrador';
     streetDpad.classList.remove('hidden');
   } else {
-    toggleModeBtn.textContent = 'Salir a la calle';
+    toggleModeLabel.textContent = 'Calle';
     streetDpad.classList.add('hidden');
     storePromptEl.classList.add('hidden');
   }
@@ -594,7 +586,7 @@ enterStoreBtn.addEventListener('click', () => {
   if (!store) return;
   setCameraMode('interior', store.id);
   streetDpad.classList.remove('hidden');
-  toggleModeBtn.textContent = 'Ir al mostrador';
+  toggleModeLabel.textContent = 'Mostrador';
   hintTextEl.textContent = `Dentro de ${store.name} • Habla con el encargado o compra a su proveedor`;
 });
 
@@ -654,8 +646,9 @@ deliveryBtn.addEventListener('click', () => {
   }
   const spot = DELIVERY_SPOTS[Math.floor(Math.random() * DELIVERY_SPOTS.length)];
   activeDelivery = { ...spot };
-  deliveryBtn.textContent = 'Encargo activo';
+  deliveryBtnLabel.textContent = 'En camino';
   deliveryBtn.style.borderColor = '#4be374';
+  moreDrawer.classList.add('hidden');
   hintTextEl.textContent = `¡Nuevo encargo! Sal a la calle y llévalo a ${spot.label} (+$${spot.reward}).`;
 });
 
@@ -669,7 +662,7 @@ deliverHereBtn.addEventListener('click', () => {
   triggerFloatingGain(`+$${activeDelivery.reward} (Encargo)`);
   hintTextEl.textContent = `¡Encargo entregado en ${activeDelivery.label}! +$${activeDelivery.reward} y +3% Rep.`;
   activeDelivery = null;
-  deliveryBtn.textContent = 'Encargo';
+  deliveryBtnLabel.textContent = 'Encargo';
   deliveryBtn.style.borderColor = '';
 });
 
@@ -742,7 +735,12 @@ function startEventEffects(ev) {
   } else if (ev.id === 'inspeccion') {
     eventActionBtn.classList.remove('hidden');
     eventActionBtn.textContent = '¡Ordenar tienda ahora!';
+  } else if (ev.id === 'lluvia') {
+    eventActionBtn.classList.remove('hidden');
+    eventActionBtn.textContent = '☕ Atender refugiado (+$8)';
   } else if (ev.id === 'perro_suelto') {
+    eventActionBtn.classList.remove('hidden');
+    eventActionBtn.textContent = '🐕 ¡Atrapar perro! (+$15)';
     const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
     if ((gameState.stock[pid] || 0) > 0) {
       gameState.stock[pid] -= 1;
@@ -750,6 +748,22 @@ function startEventEffects(ev) {
       updateHUD();
     }
   }
+}
+
+function catchRogueDog() {
+  if (rogueDogCaught) return;
+  rogueDogCaught = true;
+  eventActionDone = true;
+  rogueDog.visible = false;
+  eventActionBtn.classList.add('hidden');
+  const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+  gameState.stock[pid] = (gameState.stock[pid] || 0) + 2;
+  gameState.pesos += 15;
+  saveGameState(gameState);
+  updateHUD();
+  playCoinSound();
+  triggerFloatingGain('¡Perro atrapado! +$15', '#4be374');
+  hintTextEl.textContent = '¡Alcanzaste al perro suelto y recuperaste la mercancía (+$15)!';
 }
 
 eventActionBtn.addEventListener('click', () => {
@@ -774,6 +788,17 @@ eventActionBtn.addEventListener('click', () => {
     eventActionDone = true;
     eventActionBtn.classList.add('hidden');
     minigames.start('acomodar');
+  } else if (currentEvent.id === 'lluvia') {
+    eventActionDone = true;
+    eventActionBtn.classList.add('hidden');
+    gameState.pesos += 8;
+    gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
+    saveGameState(gameState);
+    updateHUD();
+    playCoinSound();
+    triggerFloatingGain('+$8 refugiado', '#4be374');
+  } else if (currentEvent.id === 'perro_suelto') {
+    catchRogueDog();
   }
 });
 
@@ -1197,6 +1222,15 @@ function raycastAndDispatch(ndcX, ndcY) {
   pointerNdc.set(ndcX, ndcY);
   raycaster.setFromCamera(pointerNdc, camera);
 
+  // Interactive Rogue Dog during perro_suelto
+  if (eventPhase === 'ACTIVE' && currentEvent?.id === 'perro_suelto' && !rogueDogCaught && rogueDog.visible) {
+    const dHits = raycaster.intersectObject(rogueDog, true);
+    if (dHits.length > 0) {
+      catchRogueDog();
+      return true;
+    }
+  }
+
   // Interactive Piñata during Posada
   if (eventPhase === 'ACTIVE' && currentEvent?.id === 'posada' && !eventActionDone && pinataGroup.visible) {
     const pHits = raycaster.intersectObject(pinataGroup, true);
@@ -1271,9 +1305,29 @@ document.addEventListener('mousemove', (e) => {
   setLookDelta(-e.movementX * 0.0026, -e.movementY * 0.0022);
 });
 
-// Counter mode (mouse & touch) + Street touch: drag to look, short click/tap to interact
+// Counter mode (mouse & touch) + Street touch + Organize Mode 3D dragging
 canvas.addEventListener('pointerdown', (e) => {
   if (document.pointerLockElement === canvas) return;
+  if (organizeMode && getCameraMode() === 'counter') {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    pointerNdc.set(nx, ny);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const arrangeHits = raycaster.intersectObjects(getArrangeableObjects(), true);
+    if (arrangeHits.length > 0) {
+      const obj = arrangeHits[0].object;
+      const aid = obj.userData.arrangeId || obj.userData.productId;
+      if (aid) {
+        selectedArrangeId = aid;
+        draggingArrangeId = aid;
+        orgSelectedLabel.textContent = `Arrastrando: ${aid.toUpperCase()}`;
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  }
+
   isDragLooking = true;
   lastPtrX = e.clientX;
   lastPtrY = e.clientY;
@@ -1282,6 +1336,25 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (draggingArrangeId && organizeMode) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const entry = getLayoutEntry(draggingArrangeId);
+    const hit = getPointerPlaneHit(nx, ny, entry.y ?? 0.97);
+    if (hit) {
+      const check = isValidShopPlacement(draggingArrangeId, hit.x, hit.z);
+      if (check.ok) {
+        entry.x = Number(hit.x.toFixed(2));
+        entry.z = Number(hit.z.toFixed(2));
+        updateHUD();
+      } else {
+        hintTextEl.textContent = check.reason;
+      }
+    }
+    return;
+  }
+
   if (!isDragLooking || document.pointerLockElement === canvas) return;
   const dx = e.clientX - lastPtrX;
   const dy = e.clientY - lastPtrY;
@@ -1292,6 +1365,16 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  if (draggingArrangeId) {
+    draggingArrangeId = null;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+    saveGameState(gameState);
+    orgSelectedLabel.textContent = `Seleccionado: ${selectedArrangeId.toUpperCase()} (listo)`;
+    return;
+  }
+
   if (!isDragLooking) return;
   isDragLooking = false;
   if (canvas.hasPointerCapture(e.pointerId)) {
@@ -1577,16 +1660,7 @@ function animate() {
     // Catch rogue dog during perro_suelto event
     if (activeEvId === 'perro_suelto' && !rogueDogCaught && rogueDog.visible) {
       if (Math.hypot(sPos.x - rogueDog.position.x, sPos.z - rogueDog.position.z) < 2.2) {
-        rogueDogCaught = true;
-        rogueDog.visible = false;
-        const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
-        gameState.stock[pid] = (gameState.stock[pid] || 0) + 2;
-        gameState.pesos += 15;
-        saveGameState(gameState);
-        updateHUD();
-        playCoinSound();
-        triggerFloatingGain('¡Perro atrapado! +$15', '#4be374');
-        hintTextEl.textContent = '¡Alcanzaste al perro suelto y recuperaste la mercancía (+$15)!';
+        catchRogueDog();
       }
     }
 

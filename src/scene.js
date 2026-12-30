@@ -626,20 +626,32 @@ export function createTienditaScene(canvas) {
   }
 
   function isValidShopPlacement(id, x, z) {
-    const isFurniture = id === 'refri' || id === 'estantes';
+    const isFurniture = id === 'refri' || id === 'estantes' || id === 'planta_interior';
     if (isFurniture) {
-      // Bounds inside shop
       if (x < -1.4 || x > 1.35 || z < 0.72 || z > 2.2) return { ok: false, reason: 'Fuera del local.' };
-      // Cannot block ventanilla central opening or player/door spot
       if (Math.abs(x) < 0.75 && z < 0.95) return { ok: false, reason: '¡No puedes tapar la ventanilla!' };
       if (Math.abs(x) < 0.5 && z > 1.5) return { ok: false, reason: '¡No puedes tapar la puerta!' };
       return { ok: true };
     }
-    // Products on counter
+    if (id === 'posters' || id === 'calendario' || id === 'focos_colores') {
+      if (x < -1.55 || x > 1.55 || z < 0.25 || z > 2.1) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
+      return { ok: true };
+    }
     if (x < -1.3 || x > 1.3 || z < 0.08 || z > 0.62) {
-      return { ok: false, reason: 'Coloca los productos sobre el mostrador sin tapar la ventanilla.' };
+      return { ok: false, reason: 'Colócalo sobre el mostrador sin tapar la ventanilla.' };
     }
     return { ok: true };
+  }
+
+  const dragRaycaster = new THREE.Raycaster();
+  const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const dragTarget = new THREE.Vector3();
+
+  function getPointerPlaneHit(ndcX, ndcY, yHeight) {
+    dragPlane.constant = -yHeight;
+    dragRaycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const hit = dragRaycaster.ray.intersectPlane(dragPlane, dragTarget);
+    return hit ? { x: dragTarget.x, z: dragTarget.z } : null;
   }
 
   function syncUpgrades(upgrades = [], layoutMap = {}) {
@@ -747,6 +759,7 @@ export function createTienditaScene(canvas) {
   floodPlane.rotation.x = -Math.PI / 2;
   floodPlane.position.set(0, 0.06, -4.8);
   floodPlane.visible = false;
+  floodPlane.raycast = () => {};
   exteriorRoot.add(floodPlane);
 
   const rainCount = 120;
@@ -763,6 +776,7 @@ export function createTienditaScene(canvas) {
     new THREE.PointsMaterial({ color: 0x9ed8ff, size: 2.0, sizeAttenuation: false })
   );
   rainPoints.visible = false;
+  rainPoints.raycast = () => {};
   exteriorRoot.add(rainPoints);
 
   const shelterVecino = createVecinoModel({
@@ -1126,6 +1140,7 @@ export function createTienditaScene(canvas) {
     defaultLayouts,
     getArrangeableObjects,
     isValidShopPlacement,
+    getPointerPlaneHit,
     setSobrinoVisible,
     setShopOpenVisual,
     setCameraMode,
