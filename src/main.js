@@ -76,6 +76,13 @@ const fiadoNoBtn = document.getElementById('fiado-no-btn');
 const thiefActionsEl = document.getElementById('thief-actions');
 const yellThiefBtn = document.getElementById('yell-thief-btn');
 const catchThiefBtn = document.getElementById('catch-thief-btn');
+const counterTaskUi = document.getElementById('counter-task-ui');
+const counterTaskLabel = document.getElementById('counter-task-label');
+const taskScaleWrap = document.getElementById('task-scale-wrap');
+const scaleAddBtn = document.getElementById('scale-add-btn');
+const taskPrepWrap = document.getElementById('task-prep-wrap');
+const prepFill = document.getElementById('prep-fill');
+const taskKeypadWrap = document.getElementById('task-keypad-wrap');
 const floatingGainEl = document.getElementById('floating-gain');
 const hintTextEl = document.getElementById('hint-text');
 
@@ -117,6 +124,7 @@ const {
   exteriorRoot,
   camera,
   signMesh,
+  basculaGroup,
   pinataGroup,
   rogueDog,
   colonia,
@@ -124,6 +132,7 @@ const {
   syncUnlockedProducts,
   syncUpgrades,
   syncOrnaments,
+  setScaleWeight,
   defaultLayouts,
   getArrangeableObjects,
   isValidShopPlacement,
@@ -766,12 +775,22 @@ exitStoreBtn.addEventListener('click', () => {
 
 // Neighbor & Order State Machine
 let activeVecino = null;
-let vecinoState = 'SPAWNING'; // SPAWNING | ARRIVING | ORDERING | FIADO_WAIT | LEAVING
+let vecinoState = 'SPAWNING'; // SPAWNING | ARRIVING | ORDERING | FIADO_WAIT | SNEAKING | FLEEING_THIEF | LEAVING
 let stateTimer = 0.4;
 let sobrinoTimer = 0;
 let bounceProductId = null;
 let bounceTimer = 0;
 let recentNeighborIds = [];
+let activeCounterTask = null; // { type: 'scale'|'prep'|'keypad', productId, weight, progress, code, entered }
+
+function clearCounterTask() {
+  activeCounterTask = null;
+  counterTaskUi.classList.add('hidden');
+  taskScaleWrap.classList.add('hidden');
+  taskPrepWrap.classList.add('hidden');
+  taskKeypadWrap.classList.add('hidden');
+  setScaleWeight(0);
+}
 
 // Encargos a domicilio (Deliveries), Vendedores ambulantes, Secretos & Eventos al azar
 const DELIVERY_SPOTS = [
@@ -1239,6 +1258,131 @@ function startNeighborOrder() {
   hintTextEl.textContent = `Pide ${product.name} ($${product.price}) • Tócalo en el mostrador`;
 }
 
+function completeSale(prod, bySobrino = false, taskBonus = 0, taskLabel = '') {
+  clearCounterTask();
+  const isFast = !bySobrino && activeVecino.patience >= 0.65;
+  const isLiked = activeVecino.neighbor.likes?.includes(prod.id);
+  const tipBase = isFast ? Math.max(2, Math.round(prod.price * 0.25)) : 0;
+  const tipUpgrade = (gameState.upgrades.includes('pintura') || gameState.ornaments.includes('ventilador')) && tipBase > 0 ? tipBase + 1 : tipBase;
+  const tipMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.tipMultiplier : 1.0;
+  const tip = Math.round(tipUpgrade * tipMult) + (isLiked ? 1 : 0);
+  const isColdDrink = prod.id === 'refrescos' || prod.id === 'hielo' || prod.id === 'micheladas';
+  const isBlackoutNow = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
+  const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(prod.price * 0.3) : 0;
+  const gatoBonus = gameState.ornaments.includes('gato') ? 2 : 0;
+  const earned = prod.price + refriBonus + tip + gatoBonus + taskBonus;
+
+  const mem = getMemory(activeVecino.neighbor.id);
+  mem.served += 1;
+
+  gameState.stock[prod.id] -= 1;
+  gameState.pesos += earned;
+  gameState.despachados += 1;
+  gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + (isFast ? 2 : 1));
+  saveGameState(gameState);
+  updateHUD();
+
+  playCoinSound();
+  if (productMeshes[prod.id]) {
+    spawnCoinBurst(productMeshes[prod.id].position);
+  }
+  const floatTxt = taskLabel
+    ? `${taskLabel} +$${earned}`
+    : (tip > 0 ? `+$${prod.price + refriBonus} (+$${tip} propina)` : `+$${earned}`);
+  triggerFloatingGain(floatTxt);
+  bounceProductId = prod.id;
+  bounceTimer = 1;
+
+  if (activeVecino.mesh.userData.patience) {
+    activeVecino.mesh.userData.patience.group.visible = false;
+  }
+
+  const thanksCat = isLiked && Math.random() < 0.25 ? 'favoriteProduct' : 'thanks';
+  const thanksD = thanksCat === 'thanks' && activeVecino.preloadedThanks
+    ? activeVecino.preloadedThanks
+    : chooseDialogue(activeVecino.neighbor, thanksCat, prod);
+  showSpeech(activeVecino.neighbor, thanksD.text, false, false, thanksD.voiceKey);
+  vecinoState = 'LEAVING';
+  stateTimer = 0.85;
+  hintTextEl.textContent = tip > 0 ? '¡Atendido rápido! +Propina y +Reputación.' : '¡Despachado! Esperando al siguiente vecino...';
+}
+
+function startCounterTask(prod) {
+  counterTaskUi.classList.remove('hidden');
+  taskScaleWrap.classList.add('hidden');
+  taskPrepWrap.classList.add('hidden');
+  taskKeypadWrap.classList.add('hidden');
+
+  if (prod.id === 'tortillas' || prod.id === 'huevo') {
+    activeCounterTask = { type: 'scale', product: prod, weight: 0 };
+    setScaleWeight(0);
+    taskScaleWrap.classList.remove('hidden');
+    counterTaskLabel.textContent = `Báscula: 0g / 1000g (toca la báscula o el botón)`;
+  } else if (prod.id === 'elotes' || prod.id === 'micheladas') {
+    activeCounterTask = { type: 'prep', product: prod, progress: 0 };
+    prepFill.style.width = '0%';
+    taskPrepWrap.classList.remove('hidden');
+    counterTaskLabel.textContent = prod.id === 'elotes'
+      ? 'Frota/toca el elote para prepararlo (0%)'
+      : 'Frota/toca el vaso para escarcharlo (0%)';
+  } else if (prod.id === 'recargas') {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    activeCounterTask = { type: 'keypad', product: prod, code, entered: '' };
+    taskKeypadWrap.classList.remove('hidden');
+    counterTaskLabel.textContent = `Teclea el código: ${code} ( )`;
+    taskKeypadWrap.innerHTML = '';
+    for (let d = 0; d <= 9; d++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'retro-btn';
+      btn.textContent = String(d);
+      btn.addEventListener('click', () => {
+        if (!activeCounterTask || activeCounterTask.type !== 'keypad') return;
+        activeCounterTask.entered += String(d);
+        const cur = activeCounterTask.entered;
+        counterTaskLabel.textContent = `Teclea el código: ${activeCounterTask.code} (${cur})`;
+        if (!activeCounterTask.code.startsWith(cur)) {
+          playBuzzSound();
+          activeCounterTask.entered = '';
+          counterTaskLabel.textContent = `¡Número mal! Código: ${activeCounterTask.code}`;
+        } else if (cur === activeCounterTask.code) {
+          completeSale(activeCounterTask.product, false, 4, '¡Recarga!');
+        }
+      });
+      taskKeypadWrap.appendChild(btn);
+    }
+  }
+}
+
+function advanceScaleTask() {
+  if (!activeCounterTask || activeCounterTask.type !== 'scale') return;
+  activeCounterTask.weight += 250;
+  setScaleWeight(activeCounterTask.weight);
+  playArriveSound();
+  if (activeCounterTask.weight >= 1000) {
+    completeSale(activeCounterTask.product, false, 3, '¡1 kg exacto!');
+  } else {
+    counterTaskLabel.textContent = `Báscula: ${activeCounterTask.weight}g / 1000g`;
+  }
+}
+
+scaleAddBtn.addEventListener('click', advanceScaleTask);
+
+function advancePrepTask(amount = 22) {
+  if (!activeCounterTask || activeCounterTask.type !== 'prep') return;
+  activeCounterTask.progress = Math.min(100, activeCounterTask.progress + amount);
+  prepFill.style.width = `${activeCounterTask.progress}%`;
+  const mesh = productMeshes[activeCounterTask.product.id];
+  if (mesh) mesh.rotation.y += 0.45;
+  if (activeCounterTask.progress >= 100) {
+    completeSale(activeCounterTask.product, false, 5, '¡Bien preparado!');
+  } else {
+    counterTaskLabel.textContent = activeCounterTask.product.id === 'elotes'
+      ? `Preparando elote... ${Math.round(activeCounterTask.progress)}%`
+      : `Escarchando michelada... ${Math.round(activeCounterTask.progress)}%`;
+  }
+}
+
 function dispatchProduct(productId, bySobrino = false) {
   if (vecinoState !== 'ORDERING' || !activeVecino) return;
   if (activeVecino.product.id !== productId) {
@@ -1259,48 +1403,18 @@ function dispatchProduct(productId, bySobrino = false) {
     return;
   }
 
-  const isFast = !bySobrino && activeVecino.patience >= 0.65;
-  const isLiked = activeVecino.neighbor.likes?.includes(prod.id);
-  const tipBase = isFast ? Math.max(2, Math.round(prod.price * 0.25)) : 0;
-  const tipUpgrade = (gameState.upgrades.includes('pintura') || gameState.ornaments.includes('ventilador')) && tipBase > 0 ? tipBase + 1 : tipBase;
-  const tipMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.tipMultiplier : 1.0;
-  const tip = Math.round(tipUpgrade * tipMult) + (isLiked ? 1 : 0);
-  const isColdDrink = prod.id === 'refrescos' || prod.id === 'hielo' || prod.id === 'micheladas';
-  const isBlackoutNow = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
-  const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(prod.price * 0.3) : 0;
-  const gatoBonus = gameState.ornaments.includes('gato') ? 2 : 0;
-  const earned = prod.price + refriBonus + tip + gatoBonus;
-
-  const mem = getMemory(activeVecino.neighbor.id);
-  mem.served += 1;
-
-  gameState.stock[prod.id] -= 1;
-  gameState.pesos += earned;
-  gameState.despachados += 1;
-  gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + (isFast ? 2 : 1));
-  saveGameState(gameState);
-  updateHUD();
-
-  playCoinSound();
-  if (productMeshes[prod.id]) {
-    spawnCoinBurst(productMeshes[prod.id].position);
-  }
-  triggerFloatingGain(tip > 0 ? `+$${prod.price + refriBonus} (+$${tip} propina)` : `+$${earned}`);
-  bounceProductId = prod.id;
-  bounceTimer = 1;
-
-  if (activeVecino.mesh.userData.patience) {
-    activeVecino.mesh.userData.patience.group.visible = false;
+  if (!bySobrino && ['tortillas', 'huevo', 'elotes', 'micheladas', 'recargas'].includes(prod.id)) {
+    if (!activeCounterTask) {
+      startCounterTask(prod);
+    } else if (activeCounterTask.type === 'prep') {
+      advancePrepTask(26);
+    } else if (activeCounterTask.type === 'scale') {
+      advanceScaleTask();
+    }
+    return;
   }
 
-  const thanksCat = isLiked && Math.random() < 0.25 ? 'favoriteProduct' : 'thanks';
-  const thanksD = thanksCat === 'thanks' && activeVecino.preloadedThanks
-    ? activeVecino.preloadedThanks
-    : chooseDialogue(activeVecino.neighbor, thanksCat, prod);
-  showSpeech(activeVecino.neighbor, thanksD.text, false, false, thanksD.voiceKey);
-  vecinoState = 'LEAVING';
-  stateTimer = 0.85;
-  hintTextEl.textContent = tip > 0 ? '¡Atendido rápido! +Propina y +Reputación.' : '¡Despachado! Esperando al siguiente vecino...';
+  completeSale(prod, bySobrino, 0, '');
 }
 
 function stopThief(method = 'catch') {
@@ -1450,6 +1564,15 @@ function raycastAndDispatch(ndcX, ndcY) {
     return true;
   }
 
+  // Interactive 3D scale during scale task
+  if (activeCounterTask?.type === 'scale') {
+    const sHits = raycaster.intersectObject(basculaGroup, true);
+    if (sHits.length > 0) {
+      advanceScaleTask();
+      return true;
+    }
+  }
+
   const activeMeshes = Object.values(productMeshes).filter((m) => m.visible);
   const hits = raycaster.intersectObjects(activeMeshes, true);
   if (hits.length > 0 && hits[0].object.userData.productId) {
@@ -1531,6 +1654,17 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (activeCounterTask?.type === 'prep' && getCameraMode() === 'counter' && e.buttons > 0) {
+    const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
+    pointerNdc.set(nx, ny);
+    raycaster.setFromCamera(pointerNdc, camera);
+    const pMesh = productMeshes[activeCounterTask.product.id];
+    if (pMesh && raycaster.intersectObject(pMesh, true).length > 0) {
+      advancePrepTask(4.5);
+      return;
+    }
+  }
+
   if (draggingArrangeId && organizeMode) {
     const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
     const entry = getLayoutEntry(draggingArrangeId);
@@ -1720,6 +1854,7 @@ function updateVecino(dt, elapsed) {
     updatePatienceVisual(activeVecino);
 
     if (activeVecino.patience <= 0) {
+      clearCounterTask();
       setVecinoMood(activeVecino, 'angry');
       if (mesh.userData.patience) mesh.userData.patience.group.visible = false;
       gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 6);

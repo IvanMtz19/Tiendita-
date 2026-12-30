@@ -306,6 +306,40 @@ export function createTienditaScene(canvas) {
   exteriorRoot.add(chicles);
   productMeshes.chicles = chicles;
 
+  // Báscula 3D en el mostrador (para Tortillas y Huevo)
+  const basculaGroup = new THREE.Group();
+  const scaleBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.08, 0.22),
+    new THREE.MeshLambertMaterial({ color: 0x388e3c })
+  );
+  scaleBase.position.y = 0.04;
+  const scalePlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.1, 0.02, 8),
+    new THREE.MeshLambertMaterial({ color: 0xd9dfe8 })
+  );
+  scalePlate.position.y = 0.1;
+  const scaleDial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.065, 0.02, 10),
+    new THREE.MeshBasicMaterial({ color: 0xf5ebd1 })
+  );
+  scaleDial.rotation.x = Math.PI / 2;
+  scaleDial.position.set(0, 0.045, 0.11);
+  const basculaNeedle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.012, 0.05, 0.01),
+    new THREE.MeshBasicMaterial({ color: 0xd92b2b })
+  );
+  basculaNeedle.position.set(0, 0.045, 0.125);
+  basculaGroup.add(scaleBase, scalePlate, scaleDial, basculaNeedle);
+  basculaGroup.position.set(-0.14, 0.97, 0.36);
+  exteriorRoot.add(basculaGroup);
+
+  function setScaleWeight(grams = 0) {
+    const ratio = Math.min(1.2, Math.max(0, grams / 1000));
+    basculaNeedle.rotation.z = Math.PI * 0.75 - ratio * Math.PI * 1.5;
+    scalePlate.position.y = 0.1 - Math.min(1, ratio) * 0.015;
+  }
+  setScaleWeight(0);
+
   // Slots on counter & side shelf for the other 11 products
   const productSlots = {
     refrescos: [0.68, 0.97, 0.32],
@@ -1141,6 +1175,7 @@ export function createTienditaScene(canvas) {
     camera,
     chicles,
     signMesh,
+    basculaGroup,
     pinataGroup,
     rogueDog,
     productMeshes,
@@ -1150,6 +1185,7 @@ export function createTienditaScene(canvas) {
     syncUnlockedProducts,
     syncUpgrades,
     syncOrnaments,
+    setScaleWeight,
     defaultLayouts,
     getArrangeableObjects,
     isValidShopPlacement,
