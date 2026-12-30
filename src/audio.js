@@ -211,7 +211,7 @@ function speakSystemFallback(text, neighborId) {
   }
 }
 
-async function playVoiceBuffer(voiceKey, text, neighborId) {
+async function playVoiceBuffer(text, neighborId) {
   const ctx = getCtx();
   if (!ctx || ctx.state !== 'running') return;
 
@@ -219,19 +219,23 @@ async function playVoiceBuffer(voiceKey, text, neighborId) {
   const controller = new AbortController();
   currentVoiceAbort = controller;
 
+  const cleanText = text.replace(/\*/g, '').trim();
+  const cacheKey = `${neighborId}:${cleanText}`;
+
   try {
-    let buffer = voiceBufferCache.get(voiceKey);
+    let buffer = voiceBufferCache.get(cacheKey);
     if (!buffer) {
-      const resp = await fetch(`/voices/${voiceKey}.mp3`, { signal: controller.signal });
+      const url = `/api/tts?text=${encodeURIComponent(cleanText)}&npc=${encodeURIComponent(neighborId)}`;
+      const resp = await fetch(url, { signal: controller.signal });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const arr = await resp.arrayBuffer();
       if (controller.signal.aborted) return;
       buffer = await ctx.decodeAudioData(arr);
-      if (voiceBufferCache.size > 60) {
+      if (voiceBufferCache.size > 80) {
         const firstKey = voiceBufferCache.keys().next().value;
         voiceBufferCache.delete(firstKey);
       }
-      voiceBufferCache.set(voiceKey, buffer);
+      voiceBufferCache.set(cacheKey, buffer);
     }
 
     if (controller.signal.aborted || voiceMode !== 'system') return;
@@ -253,18 +257,13 @@ async function playVoiceBuffer(voiceKey, text, neighborId) {
   }
 }
 
-export function speakDialogue(text, neighborId = 'fiador', voiceKey = null, useClip = true) {
+export function speakDialogue(text, neighborId = 'fiador') {
   if (voiceMode === 'off' || !text) return;
   if (voiceMode === 'retro') {
     speakRetro(text, neighborId);
     return;
   }
 
-  if (voiceKey && useClip) {
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
-    playVoiceBuffer(voiceKey, text, neighborId);
-    return;
-  }
-
-  speakSystemFallback(text, neighborId);
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  playVoiceBuffer(text, neighborId);
 }

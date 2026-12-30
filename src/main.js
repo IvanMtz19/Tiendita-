@@ -627,6 +627,8 @@ talkClerkBtn.addEventListener('click', () => {
   vecinoTextEl.textContent = store.clerkLine;
   speechBubble.classList.remove('hidden');
   fiadoActionsEl.classList.add('hidden');
+  const clerkVoiceId = store.id === 'farmacia' ? 'enfermera' : store.id === 'bodega' ? 'panadero' : 'nini';
+  speakDialogue(store.clerkLine, clerkVoiceId);
 });
 
 buySupplierBtn.addEventListener('click', () => {
