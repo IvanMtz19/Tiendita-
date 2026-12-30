@@ -97,18 +97,44 @@ export function unlockAudio() {
   if (musicEnabled) startBackgroundMusic();
 }
 
-// NPC Voices via Web Speech API (es-MX)
+// NPC Voices via Web Speech API (es-MX) with separate Male / Female voice matching
 const VOICE_PROFILES = {
-  chismosa: { pitch: 1.28, rate: 1.08 },
-  fiador: { pitch: 0.85, rate: 0.96 },
-  godin: { pitch: 1.02, rate: 1.22 },
-  mecanico: { pitch: 0.82, rate: 0.98 },
-  enfermera: { pitch: 1.22, rate: 1.02 },
-  nini: { pitch: 1.05, rate: 1.12 },
-  taxista: { pitch: 0.88, rate: 1.0 },
-  estudiante: { pitch: 1.32, rate: 1.1 },
-  panadero: { pitch: 0.78, rate: 0.92 },
+  chismosa: { gender: 'female', pitch: 1.18, rate: 1.08, fallbackPitch: 1.38 },
+  fiador: { gender: 'male', pitch: 0.92, rate: 0.96, fallbackPitch: 0.78 },
+  godin: { gender: 'male', pitch: 1.04, rate: 1.22, fallbackPitch: 0.95 },
+  mecanico: { gender: 'male', pitch: 0.88, rate: 0.98, fallbackPitch: 0.74 },
+  enfermera: { gender: 'female', pitch: 1.12, rate: 1.02, fallbackPitch: 1.32 },
+  nini: { gender: 'male', pitch: 1.06, rate: 1.12, fallbackPitch: 0.98 },
+  taxista: { gender: 'male', pitch: 0.9, rate: 1.0, fallbackPitch: 0.76 },
+  estudiante: { gender: 'female', pitch: 1.22, rate: 1.1, fallbackPitch: 1.44 },
+  panadero: { gender: 'male', pitch: 0.84, rate: 0.92, fallbackPitch: 0.7 },
 };
+
+const FEMALE_VOICE_RE = /paulina|sabina|dalia|monica|helena|luciana|marisol|valeria|ximena|camila|laura|sofia|elena|isabela|carmen|paloma|female|mujer|zira/i;
+const MALE_VOICE_RE = /raul|jorge|juan|diego|pablo|alonso|carlos|miguel|antonio|mateo|andres|enrique|alvaro|tomas|male|hombre|david/i;
+
+function pickSpanishVoice(gender) {
+  const voices = window.speechSynthesis?.getVoices() || [];
+  const esVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('es'));
+  if (esVoices.length === 0) return { voice: null, matchedGender: false };
+
+  const pattern = gender === 'female' ? FEMALE_VOICE_RE : MALE_VOICE_RE;
+  const mxMatch = esVoices.find((v) => v.lang.toLowerCase().startsWith('es-mx') && pattern.test(v.name));
+  if (mxMatch) return { voice: mxMatch, matchedGender: true };
+
+  const anyEsMatch = esVoices.find((v) => pattern.test(v.name));
+  if (anyEsMatch) return { voice: anyEsMatch, matchedGender: true };
+
+  const mxDefault = esVoices.find((v) => v.lang.toLowerCase().startsWith('es-mx')) || esVoices[0];
+  return { voice: mxDefault, matchedGender: false };
+}
+
+if (typeof window !== 'undefined' && window.speechSynthesis) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
 
 export function setVoiceEnabled(enabled) {
   voiceEnabled = enabled;
@@ -124,15 +150,13 @@ export function speakDialogue(text, neighborId = 'fiador') {
     const cleanText = text.replace(/\*/g, '');
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = 'es-MX';
-    const profile = VOICE_PROFILES[neighborId] || { pitch: 1.0, rate: 1.0 };
-    utter.pitch = profile.pitch;
+    const profile = VOICE_PROFILES[neighborId] || { gender: 'male', pitch: 1.0, rate: 1.0, fallbackPitch: 0.9 };
+    const { voice, matchedGender } = pickSpanishVoice(profile.gender);
+    if (voice) utter.voice = voice;
+
+    utter.pitch = matchedGender ? profile.pitch : profile.fallbackPitch;
     utter.rate = profile.rate;
     utter.volume = 0.85;
-
-    const voices = window.speechSynthesis.getVoices();
-    const esVoice = voices.find((v) => v.lang.toLowerCase().startsWith('es-mx'))
-      || voices.find((v) => v.lang.toLowerCase().startsWith('es'));
-    if (esVoice) utter.voice = esVoice;
 
     window.speechSynthesis.speak(utter);
   } catch {
