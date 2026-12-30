@@ -110,6 +110,9 @@ const orgRestoreBtn = document.getElementById('org-restore-btn');
 const orgDoneBtn = document.getElementById('org-done-btn');
 const profanityBtn = document.getElementById('profanity-btn');
 const profanityLabel = document.getElementById('profanity-label');
+const shortcutsBtn = document.getElementById('shortcuts-btn');
+const shortcutsDialog = document.getElementById('shortcuts-dialog');
+const closeShortcutsBtn = document.getElementById('close-shortcuts-btn');
 const musicBtn = document.getElementById('music-btn');
 const musicLabel = document.getElementById('music-label');
 const voiceBtn = document.getElementById('voice-btn');
@@ -150,6 +153,7 @@ const {
   getArrangeableObjects,
   isValidShopPlacement,
   getPointerPlaneHit,
+  getOrganizeSurfaceHit,
   setSobrinoVisible,
   setShopOpenVisual,
   setAltarCandlesLit,
@@ -767,6 +771,16 @@ function toggleShopOpen() {
 }
 
 shopOpenBtn.addEventListener('click', toggleShopOpen);
+
+shortcutsBtn.addEventListener('click', () => {
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  moreDrawer.classList.add('hidden');
+  shortcutsDialog.showModal();
+});
+
+closeShortcutsBtn.addEventListener('click', () => shortcutsDialog.close());
 
 profanityBtn.addEventListener('click', () => {
   gameState.groserias = !gameState.groserias;
@@ -1809,7 +1823,7 @@ document.addEventListener('pointerlockchange', () => {
 // Desktop: capture mouse when walking (inside shop or street) & interact with crosshair
 canvas.addEventListener('click', (e) => {
   if (window.matchMedia('(pointer: coarse)').matches) return;
-  if (shopDialog.open || minigameDialog.open || organizeMode) return;
+  if (shopDialog.open || minigameDialog.open || shortcutsDialog.open || organizeMode) return;
   if (getCameraMode() === 'counter' && getSeated()) return;
 
   if (document.pointerLockElement === canvas) {
@@ -1889,17 +1903,15 @@ canvas.addEventListener('pointermove', (e) => {
   if (draggingArrangeId && organizeMode) {
     const { nx, ny } = getCanvasNdc(e.clientX, e.clientY);
     const entry = getLayoutEntry(draggingArrangeId);
-    const hit = getPointerPlaneHit(nx, ny, entry.y ?? 0.97);
+    const hit = getOrganizeSurfaceHit(nx, ny, draggingArrangeId);
     if (hit) {
-      const targetX = hit.x + dragOffsetX;
-      const targetZ = hit.z + dragOffsetZ;
+      const targetX = hit.x + (hit.y === entry.y ? dragOffsetX : 0);
+      const targetZ = hit.z + (hit.y === entry.y ? dragOffsetZ : 0);
       const check = isValidShopPlacement(draggingArrangeId, targetX, targetZ);
       if (check.ok) {
         entry.x = Number(targetX.toFixed(2));
+        entry.y = Number(hit.y.toFixed(2));
         entry.z = Number(targetZ.toFixed(2));
-        if (PRODUCTS.some((p) => p.id === draggingArrangeId)) {
-          entry.y = targetZ <= 0.68 && Math.abs(targetX) <= 1.44 ? 0.97 : 0.78;
-        }
         updateHUD();
       } else {
         orgSelectedLabel.textContent = '¡No tapes ahí!';
@@ -1955,7 +1967,7 @@ window.addEventListener('keydown', (e) => {
     else shopPanelBtn.click();
     return;
   }
-  if (shopDialog.open || minigameDialog.open) return;
+  if (shopDialog.open || minigameDialog.open || (shortcutsDialog.open && e.code !== 'KeyH' && e.code !== 'F1')) return;
   keys.add(e.code);
   if (e.code === 'KeyG' && (vecinoState === 'SNEAKING' || vecinoState === 'FLEEING_THIEF')) {
     stopThief('yell');
@@ -1977,7 +1989,8 @@ window.addEventListener('keydown', (e) => {
     fiadoNoBtn.click();
   } else if (e.code === 'KeyH' || e.code === 'F1') {
     e.preventDefault();
-    hintTextEl.textContent = 'Atajos PC: WASD caminar • Clic capturar/usar • [E] Silla/Entrar • [T] Tienda • [O] Abrir/Cerrar • [M] Acomodar ([R] Girar) • [1/2] Fiar';
+    if (shortcutsDialog.open) shortcutsDialog.close();
+    else shortcutsBtn.click();
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));

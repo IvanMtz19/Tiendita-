@@ -94,6 +94,7 @@
         <button id="music-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🎵</span><span id="music-label">Música: SÍ</span></button>
         <button id="voice-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🗣️</span><span id="voice-label">Voz: SÍ</span></button>
         <button id="profanity-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">💬</span><span id="profanity-label">Modismos: SÍ</span></button>
+        <button id="shortcuts-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">⌨️</span><span>Atajos PC</span></button>
         <button id="exit-menu-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🚪</span><span>Menú</span></button>
       </div>
 
@@ -202,6 +203,26 @@
         <button id="close-mg-btn" type="button" class="retro-btn" aria-label="Cerrar">✕</button>
       </div>
       <div id="mg-body"></div>
+    </dialog>
+
+    <dialog id="shortcuts-dialog" class="shop-dialog" aria-labelledby="shortcuts-title">
+      <div class="shop-dialog-header">
+        <h2 id="shortcuts-title">⌨️ Atajos de PC</h2>
+        <button id="close-shortcuts-btn" type="button" class="retro-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="shortcuts-list">
+        <p><strong>WASD / Flechas</strong> — Caminar por la tienda o la calle</p>
+        <p><strong>Clic en pantalla</strong> — Capturar ratón / Usar lo que apuntas con <code>+</code></p>
+        <p><strong>Esc</strong> — Soltar el ratón o cerrar menús</p>
+        <p><strong>E</strong> — Sentarse / pararse en la silla, o entrar/salir de tiendas</p>
+        <p><strong>T</strong> — Abrir o cerrar el catálogo <strong>Tienda</strong></p>
+        <p><strong>O</strong> — Abrir o cerrar tu tiendita</p>
+        <p><strong>M</strong> — Modo <strong>Acomodar</strong> (y <strong>R</strong> para girar el objeto)</p>
+        <p><strong>Espacio / Enter</strong> — Despachar el producto que piden</p>
+        <p><strong>1 / 2</strong> — Aceptar (<code>1</code>) o rechazar (<code>2</code>) fiado</p>
+        <p><strong>G</strong> — Gritarle al ladrón</p>
+        <p><strong>H / F1</strong> — Abrir esta guía de atajos</p>
+      </div>
     </dialog>
 
     <script type="module" src="/src/main.js"></script>

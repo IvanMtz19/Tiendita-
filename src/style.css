@@ -730,6 +730,25 @@ body.force-landscape .hint-text {
   gap: 0.4rem;
 }
 
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.shortcuts-list p {
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 5px;
+}
+
+.shortcuts-list code {
+  color: var(--text-gold);
+}
+
 .preview-title {
   font-size: 1rem;
   font-weight: 700;

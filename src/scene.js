@@ -846,6 +846,65 @@ export function createTienditaScene(canvas) {
     return hit ? { x: dragTarget.x, z: dragTarget.z } : null;
   }
 
+  function nearestSnap(val, options) {
+    let best = options[0];
+    let bestDist = Math.abs(val - best);
+    for (let i = 1; i < options.length; i++) {
+      const d = Math.abs(val - options[i]);
+      if (d < bestDist) {
+        best = options[i];
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function getOrganizeSurfaceHit(ndcX, ndcY, itemId) {
+    const isFloorFurniture = itemId === 'refri' || itemId === 'estantes' || itemId === 'gondola' || itemId === 'planta_interior';
+    if (isFloorFurniture) {
+      const hit = getPointerPlaneHit(ndcX, ndcY, 0);
+      return hit ? { x: hit.x, y: 0, z: hit.z } : null;
+    }
+    if (itemId === 'posters' || itemId === 'calendario' || itemId === 'focos_colores' || itemId === 'tele') {
+      const yH = itemId === 'tele' ? 2.02 : 1.55;
+      const hit = getPointerPlaneHit(ndcX, ndcY, yH);
+      return hit ? { x: hit.x, y: yH, z: hit.z } : null;
+    }
+
+    // Products & counter items: raycast against counter, shelves, refri, gondola, and floor
+    dragRaycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    const surfaces = [counterTop, interiorFloor];
+    if (estantesGroup.visible) surfaces.push(estantesGroup);
+    if (gondolaGroup.visible) surfaces.push(gondolaGroup);
+    if (refriGroup.visible) surfaces.push(refriGroup);
+
+    const hits = dragRaycaster.intersectObjects(surfaces, true);
+    if (hits.length > 0) {
+      const h = hits[0];
+      let root = h.object;
+      while (root.parent && root.parent !== exteriorRoot) root = root.parent;
+
+      if (root === estantesGroup) {
+        return { x: h.point.x, y: nearestSnap(h.point.y, [0.68, 1.16, 1.64]), z: h.point.z };
+      }
+      if (root === gondolaGroup) {
+        return { x: h.point.x, y: nearestSnap(h.point.y, [0.39, 0.81, 1.23]), z: h.point.z };
+      }
+      if (root === refriGroup) {
+        const ySnap = nearestSnap(h.point.y, [0.65, 1.1, 1.55, 1.86]);
+        const rx = ySnap < 1.8 ? refriGroup.position.x - 0.36 : h.point.x;
+        return { x: rx, y: ySnap, z: h.point.z };
+      }
+      if (h.object === counterTop) {
+        return { x: h.point.x, y: 0.97, z: h.point.z };
+      }
+      return { x: h.point.x, y: 0.05, z: h.point.z };
+    }
+
+    const fallback = getPointerPlaneHit(ndcX, ndcY, 0.97);
+    return fallback ? { x: fallback.x, y: 0.97, z: fallback.z } : null;
+  }
+
   function syncUpgrades(upgrades = [], layoutMap = {}) {
     const has = (id) => upgrades.includes(id);
     isShopExpanded = has('local_ampliado');
@@ -1063,11 +1122,11 @@ export function createTienditaScene(canvas) {
   let currentPitch = -0.06;
 
   const COUNTER_POS = new THREE.Vector3(0, 1.48, 1.55);
-  const SEATED_POS = new THREE.Vector3(0, 1.32, 1.18);
+  const SEATED_POS = new THREE.Vector3(0, 1.45, 1.12);
   const streetPos = new THREE.Vector3(0, 1.55, -1.6);
   const interiorPos = new THREE.Vector3(0, 1.55, 2.2);
 
-  const MAX_COUNTER_YAW = 1.15;
+  const MAX_COUNTER_YAW = 0.72;
   const MIN_PITCH = -0.45;
   const MAX_PITCH = 0.4;
 
@@ -1077,9 +1136,9 @@ export function createTienditaScene(canvas) {
       if (isSeated) {
         camera.position.copy(SEATED_POS);
         targetYaw = 0;
-        targetPitch = -0.05;
+        targetPitch = -0.06;
         currentYaw = 0;
-        currentPitch = -0.05;
+        currentPitch = -0.06;
       } else {
         camera.position.set(0, 1.48, 1.65);
       }
@@ -1409,6 +1468,7 @@ export function createTienditaScene(canvas) {
     getArrangeableObjects,
     isValidShopPlacement,
     getPointerPlaneHit,
+    getOrganizeSurfaceHit,
     setSobrinoVisible,
     setShopOpenVisual,
     setAltarCandlesLit,
