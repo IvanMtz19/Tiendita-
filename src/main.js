@@ -16,7 +16,7 @@ import {
   playBarkSound,
   playAlarmSound,
   setMusicEnabled,
-  setVoiceEnabled,
+  setVoiceMode,
   speakDialogue,
   unlockAudio,
 } from './audio.js';
@@ -151,9 +151,10 @@ function updateHUD() {
   repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
   profanityLabel.textContent = `Modismos: ${gameState.groserias ? 'SÍ' : 'NO'}`;
   musicLabel.textContent = `Música: ${gameState.musicEnabled ? 'SÍ' : 'NO'}`;
-  voiceLabel.textContent = `Voz: ${gameState.voiceEnabled ? 'SÍ' : 'NO'}`;
+  const vLabels = { retro: 'Retro', system: 'Siri/Sis', off: 'NO' };
+  voiceLabel.textContent = `Voz: ${vLabels[gameState.voiceMode] || 'Retro'}`;
   setMusicEnabled(gameState.musicEnabled);
-  setVoiceEnabled(gameState.voiceEnabled);
+  setVoiceMode(gameState.voiceMode);
   shopOpenLabel.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
   shopOpenBtn.firstElementChild.textContent = gameState.shopOpen ? '🟢' : '🔴';
   shopOpenBtn.style.borderColor = gameState.shopOpen ? '#4be374' : '#e83b3b';
@@ -559,7 +560,9 @@ musicBtn.addEventListener('click', () => {
 });
 
 voiceBtn.addEventListener('click', () => {
-  gameState.voiceEnabled = !gameState.voiceEnabled;
+  const order = ['retro', 'system', 'off'];
+  const idx = order.indexOf(gameState.voiceMode);
+  gameState.voiceMode = order[(idx + 1) % order.length];
   saveGameState(gameState);
   updateHUD();
 });

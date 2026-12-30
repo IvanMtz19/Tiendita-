@@ -4,7 +4,8 @@ let audioCtx = null;
 let musicInterval = null;
 let musicStep = 0;
 let musicEnabled = true;
-let voiceEnabled = true;
+let voiceMode = 'retro'; // 'retro' | 'system' | 'off'
+let retroVoiceTimer = null;
 
 function getCtx() {
   if (!audioCtx) {
@@ -97,17 +98,17 @@ export function unlockAudio() {
   if (musicEnabled) startBackgroundMusic();
 }
 
-// NPC Voices via Web Speech API (es-MX) with separate Male / Female voice matching
+// NPC Voices: 'retro' (Web Audio Animal-Crossing/PS1 style, distinct male/female) or 'system' (Web Speech API)
 const VOICE_PROFILES = {
-  chismosa: { gender: 'female', pitch: 1.18, rate: 1.08, fallbackPitch: 1.38 },
-  fiador: { gender: 'male', pitch: 0.92, rate: 0.96, fallbackPitch: 0.78 },
-  godin: { gender: 'male', pitch: 1.04, rate: 1.22, fallbackPitch: 0.95 },
-  mecanico: { gender: 'male', pitch: 0.88, rate: 0.98, fallbackPitch: 0.74 },
-  enfermera: { gender: 'female', pitch: 1.12, rate: 1.02, fallbackPitch: 1.32 },
-  nini: { gender: 'male', pitch: 1.06, rate: 1.12, fallbackPitch: 0.98 },
-  taxista: { gender: 'male', pitch: 0.9, rate: 1.0, fallbackPitch: 0.76 },
-  estudiante: { gender: 'female', pitch: 1.22, rate: 1.1, fallbackPitch: 1.44 },
-  panadero: { gender: 'male', pitch: 0.84, rate: 0.92, fallbackPitch: 0.7 },
+  chismosa: { gender: 'female', baseHz: 420, wave: 'triangle', pitch: 1.18, rate: 1.08, fallbackPitch: 1.38 },
+  fiador: { gender: 'male', baseHz: 155, wave: 'sawtooth', pitch: 0.92, rate: 0.96, fallbackPitch: 0.78 },
+  godin: { gender: 'male', baseHz: 215, wave: 'square', pitch: 1.04, rate: 1.22, fallbackPitch: 0.95 },
+  mecanico: { gender: 'male', baseHz: 140, wave: 'sawtooth', pitch: 0.88, rate: 0.98, fallbackPitch: 0.74 },
+  enfermera: { gender: 'female', baseHz: 390, wave: 'triangle', pitch: 1.12, rate: 1.02, fallbackPitch: 1.32 },
+  nini: { gender: 'male', baseHz: 235, wave: 'square', pitch: 1.06, rate: 1.12, fallbackPitch: 0.98 },
+  taxista: { gender: 'male', baseHz: 165, wave: 'sawtooth', pitch: 0.9, rate: 1.0, fallbackPitch: 0.76 },
+  estudiante: { gender: 'female', baseHz: 460, wave: 'sine', pitch: 1.22, rate: 1.1, fallbackPitch: 1.44 },
+  panadero: { gender: 'male', baseHz: 130, wave: 'sawtooth', pitch: 0.84, rate: 0.92, fallbackPitch: 0.7 },
 };
 
 const FEMALE_VOICE_RE = /paulina|sabina|dalia|monica|helena|luciana|marisol|valeria|ximena|camila|laura|sofia|elena|isabela|carmen|paloma|female|mujer|zira/i;
@@ -136,15 +137,46 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
   };
 }
 
-export function setVoiceEnabled(enabled) {
-  voiceEnabled = enabled;
-  if (!enabled && window.speechSynthesis) {
+export function setVoiceMode(mode) {
+  voiceMode = mode;
+  if (retroVoiceTimer) {
+    clearInterval(retroVoiceTimer);
+    retroVoiceTimer = null;
+  }
+  if (mode !== 'system' && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
 }
 
+function speakRetro(text, neighborId) {
+  if (retroVoiceTimer) {
+    clearInterval(retroVoiceTimer);
+    retroVoiceTimer = null;
+  }
+  const profile = VOICE_PROFILES[neighborId] || { baseHz: 200, wave: 'triangle' };
+  const syllables = Math.min(14, Math.max(4, Math.ceil(text.length / 5)));
+  let step = 0;
+
+  retroVoiceTimer = setInterval(() => {
+    if (step >= syllables || voiceMode !== 'retro') {
+      clearInterval(retroVoiceTimer);
+      retroVoiceTimer = null;
+      return;
+    }
+    const chCode = text.charCodeAt((step * 3) % text.length) || 65;
+    const freq = profile.baseHz * (0.88 + ((chCode % 9) / 30));
+    playTone([[freq, 0]], 0.065, profile.wave, 0.035);
+    step += 1;
+  }, 75);
+}
+
 export function speakDialogue(text, neighborId = 'fiador') {
-  if (!voiceEnabled || !window.speechSynthesis || !text) return;
+  if (voiceMode === 'off' || !text) return;
+  if (voiceMode === 'retro') {
+    speakRetro(text, neighborId);
+    return;
+  }
+  if (!window.speechSynthesis) return;
   try {
     window.speechSynthesis.cancel();
     const cleanText = text.replace(/\*/g, '');
