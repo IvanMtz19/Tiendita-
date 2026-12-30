@@ -158,6 +158,10 @@ function syncAutoLandscape() {
     window.innerWidth < 820;
   const isMobilePortrait = isTouchOrNarrow && window.innerHeight > window.innerWidth;
   document.body.classList.toggle('force-landscape', isMobilePortrait);
+  if (isMobilePortrait) {
+    document.documentElement.style.setProperty('--vis-h', `${window.innerHeight}px`);
+    document.documentElement.style.setProperty('--vis-w', `${window.innerWidth}px`);
+  }
   updateResolution();
 }
 

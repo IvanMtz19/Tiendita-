@@ -48,11 +48,14 @@ body.force-landscape {
 
 body.force-landscape .hud {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: var(--vis-h, 100dvh);
+  height: var(--vis-w, 100dvw);
   padding-top: max(0.45rem, env(safe-area-inset-right, 0px));
   padding-bottom: max(0.45rem, env(safe-area-inset-left, 0px));
-  padding-left: max(0.65rem, env(safe-area-inset-top, 0px));
-  padding-right: max(0.65rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-bottom, 0px));
 }
 
 body.force-landscape .stat-pill,
