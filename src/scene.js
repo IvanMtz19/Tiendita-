@@ -413,19 +413,19 @@ export function createTienditaScene(canvas) {
   }
   setScaleWeight(0);
 
-  // Slots on counter & side shelf for the other 11 products
+  // Slots on counter & side shelf for the other 11 products (spaced cleanly to avoid accidental clicks)
   const productSlots = {
-    refrescos: [0.68, 0.97, 0.32],
-    papitas: [-0.38, 0.97, 0.34],
-    pan_dulce: [-0.68, 0.97, 0.34],
-    tortillas: [0.08, 0.97, 0.42],
-    huevo: [-0.95, 0.97, 0.36],
-    jabon: [0.95, 0.97, 0.36],
-    recargas: [0.22, 0.97, 0.18],
-    veladoras: [-0.18, 0.97, 0.18],
-    hielo: [1.18, 0.97, 0.42],
-    elotes: [-1.18, 0.97, 0.42],
-    micheladas: [0.55, 0.97, 0.16],
+    refrescos: [0.76, 0.97, 0.22],
+    papitas: [-0.46, 0.97, 0.46],
+    pan_dulce: [-0.82, 0.97, 0.24],
+    tortillas: [0.06, 0.97, 0.48],
+    huevo: [-1.14, 0.97, 0.26],
+    jabon: [1.08, 0.97, 0.24],
+    recargas: [0.32, 0.97, 0.22],
+    veladoras: [-0.26, 0.97, 0.22],
+    hielo: [1.22, 0.97, 0.48],
+    elotes: [-1.22, 0.97, 0.48],
+    micheladas: [0.58, 0.97, 0.48],
   };
 
   function syncUnlockedProducts(unlockedIds, stockMap, layoutMap = {}) {

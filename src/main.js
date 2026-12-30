@@ -1708,14 +1708,23 @@ function raycastAndDispatch(ndcX, ndcY) {
     }
   }
 
-  // Interactive 3D metal shutter (cortina metálica)
-  const shutterHits = raycaster.intersectObjects([shutterRoll, closedShutter], false);
-  if (shutterHits.length > 0) {
-    toggleShopOpen();
-    return true;
+  if (getCameraMode() !== 'counter') {
+    const shutterHits = raycaster.intersectObjects([shutterRoll, closedShutter], false);
+    if (shutterHits.length > 0) {
+      toggleShopOpen();
+      return true;
+    }
+    const doorOutHits = raycaster.intersectObject(entranceFrame, true);
+    if (doorOutHits.length > 0 && getCameraMode() === 'street') {
+      setCameraMode('counter');
+      speechBubble.classList.add('hidden');
+      storePromptEl.classList.add('hidden');
+      streetDpad.classList.toggle('hidden', getSeated());
+      updateHintForMode();
+      return true;
+    }
+    return false;
   }
-
-  if (getCameraMode() !== 'counter') return false;
 
   // In Organize Mode, select furniture/product instead of dispatching
   if (organizeMode) {
@@ -1762,21 +1771,40 @@ function raycastAndDispatch(ndcX, ndcY) {
     return true;
   }
 
-  // Interactive 3D door sign/frame (walk or click door to go street <-> shop)
+  // 1. Products & Scale FIRST (prefer exact visible mesh hit over invisible hitbox)
+  if (activeCounterTask?.type === 'scale') {
+    const sHits = raycaster.intersectObject(basculaGroup, true);
+    if (sHits.length > 0) {
+      advanceScaleTask();
+      return true;
+    }
+  }
+
+  const activeMeshes = Object.values(productMeshes).filter((m) => m.visible);
+  const hits = raycaster.intersectObjects(activeMeshes, true);
+  if (hits.length > 0) {
+    const exactProductHit = hits.find((h) => h.object.material?.visible !== false && h.object.userData.productId);
+    const chosen = exactProductHit || hits.find((h) => h.object.userData.productId);
+    if (chosen) {
+      dispatchProduct(chosen.object.userData.productId);
+      return true;
+    }
+  }
+
+  // 2. Interactive 3D door sign/frame (click door to go street <-> shop)
   const doorHits = raycaster.intersectObject(entranceFrame, true);
-  if (doorHits.length > 0 && (getCameraMode() === 'counter' || getCameraMode() === 'street')) {
-    const next = getCameraMode() === 'counter' ? 'street' : 'counter';
-    setCameraMode(next);
+  if (doorHits.length > 0) {
+    setCameraMode('street');
     speechBubble.classList.add('hidden');
     storePromptEl.classList.add('hidden');
-    streetDpad.classList.toggle('hidden', next === 'counter' && getSeated());
+    streetDpad.classList.remove('hidden');
     updateHintForMode();
     return true;
   }
 
-  // Interactive furniture inside the shop
+  // 3. Interactive furniture inside the shop
   const furnHits = raycaster.intersectObjects([refriGroup, estantesGroup, gondolaGroup, teleGroup].filter((m) => m.visible), true);
-  if (furnHits.length > 0 && getCameraMode() === 'counter' && !organizeMode) {
+  if (furnHits.length > 0 && !organizeMode) {
     const act = furnHits[0].object.userData.interactAction;
     if (act === 'open_shop') {
       shopPanelBtn.click();
@@ -1790,26 +1818,19 @@ function raycastAndDispatch(ndcX, ndcY) {
     }
   }
 
+  // 4. Open/Close sign or closed shutter LAST (avoid closing accidentally while a customer is ordering)
   const signHits = raycaster.intersectObject(signMesh, false);
   if (signHits.length > 0 && signHits[0].object.userData.action === 'toggle_open') {
     toggleShopOpen();
     return true;
   }
 
-  // Interactive 3D scale during scale task
-  if (activeCounterTask?.type === 'scale') {
-    const sHits = raycaster.intersectObject(basculaGroup, true);
-    if (sHits.length > 0) {
-      advanceScaleTask();
+  if (!gameState.shopOpen) {
+    const closedHits = raycaster.intersectObject(closedShutter, false);
+    if (closedHits.length > 0) {
+      toggleShopOpen();
       return true;
     }
-  }
-
-  const activeMeshes = Object.values(productMeshes).filter((m) => m.visible);
-  const hits = raycaster.intersectObjects(activeMeshes, true);
-  if (hits.length > 0 && hits[0].object.userData.productId) {
-    dispatchProduct(hits[0].object.userData.productId);
-    return true;
   }
   return false;
 }
