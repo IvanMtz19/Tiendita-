@@ -423,10 +423,6 @@ body.force-landscape .shop-dialog {
   gap: 0.35rem;
 }
 
-.landscape-btn.hidden {
-  display: none;
-}
-
 .hint-text {
   margin: 0;
   background: var(--bg-panel);

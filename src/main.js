@@ -149,9 +149,14 @@ moreMenuBtn.addEventListener('click', () => {
   moreDrawer.classList.toggle('hidden');
 });
 
-// Automatically force landscape view on mobile when held in portrait
+// Automatically force landscape view on mobile/narrow screens when held in portrait
 function syncAutoLandscape() {
-  const isMobilePortrait = window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth;
+  const isTouchOrNarrow =
+    window.matchMedia('(pointer: coarse)').matches ||
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.innerWidth < 820;
+  const isMobilePortrait = isTouchOrNarrow && window.innerHeight > window.innerWidth;
   document.body.classList.toggle('force-landscape', isMobilePortrait);
   updateResolution();
 }
