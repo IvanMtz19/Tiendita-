@@ -10,6 +10,10 @@ const NPC_VOICES = {
   nini: { voice: 'es-MX-JorgeNeural', pitch: '+12Hz', rate: '1.12' },
   taxista: { voice: 'es-MX-JorgeNeural', pitch: '-4Hz', rate: '1.02' },
   panadero: { voice: 'es-MX-JorgeNeural', pitch: '-16Hz', rate: '0.9' },
+  bryan: { voice: 'es-MX-JorgeNeural', pitch: '+14Hz', rate: '1.14' },
+  meche: { voice: 'es-MX-DaliaNeural', pitch: '-6Hz', rate: '0.9' },
+  albanil: { voice: 'es-MX-JorgeNeural', pitch: '-10Hz', rate: '1.02' },
+  yessy: { voice: 'es-MX-DaliaNeural', pitch: '+14Hz', rate: '1.1' },
 };
 
 export default async function handler(req, res) {

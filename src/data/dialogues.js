@@ -553,6 +553,232 @@ export const NEIGHBORS = [
       ],
     },
   },
+  {
+    id: 'bryan',
+    name: 'El Bryan',
+    personality: 'El chakalito de la esquina',
+    fiadoChance: 0.4,
+    paybackChance: 0.45,
+    fiadoReaction: 'angry',
+    routine: ['Atardecer', 'Noche'],
+    likes: ['micheladas', 'papitas', 'recargas'],
+    variant: { skin: '#b87d56', hair: '#121214', shirt: '#1c1f26', stripe: '#f5c542', hasMustache: false, hasCap: true, hasChain: true, bodyScale: 0.96 },
+    dialogues: {
+      normal: [
+        {
+          spicy: '¿Qué tranza, valedor? Saca {prod} en corto, ¿no?',
+          clean: '¿Qué tal, vecino? Dame {prod} rápido, por favor.',
+        },
+        {
+          spicy: '¡Qué pasa, mi carnal! Aquí nomás cotorreando. Échame {prod}.',
+          clean: '¡Hola, vecino! Aquí dando la vuelta. Échame {prod}.',
+        },
+      ],
+      shopGrown: [
+        {
+          spicy: '¡A perro, ya traes puro nivel en la esquina! Dame {prod}.',
+          clean: '¡Qué bien quedó tu tienda! Dame {prod}, porfa.',
+        },
+      ],
+      missingProduct: [
+        {
+          spicy: 'Chale, ¿ni {prod} hay? Ponte trucha, valedor.',
+          clean: 'Qué lástima que no hay {prod}. Luego paso.',
+        },
+      ],
+      fiadoAsk: [
+        {
+          spicy: 'Échame la mano, carnal, fíame {prod} y al rato te caigo con el doble.',
+          clean: '¿Me fías {prod}, vecino? Al rato te pago el doble.',
+        },
+      ],
+      fiadoAccepted: [
+        { spicy: '¡A huevo, eres la neta! Cámara.', clean: '¡Muchas gracias, vecino! Nos vemos.' },
+      ],
+      fiadoRejected: [
+        { spicy: '¡Chale, qué gacho eres! Cámara pues.', clean: 'Bueno, ni modo... nos vemos.' },
+      ],
+      fiadoPayback: [
+        {
+          spicy: '¡Aquí está tu billete doble, valedor! Y dame {prod}.',
+          clean: '¡Aquí está lo que te debía al doble! Y dame {prod}.',
+        },
+      ],
+      thanks: [
+        { spicy: '¡Cámara, ahí nos topamos!', clean: '¡Gracias, nos vemos!' },
+      ],
+    },
+  },
+  {
+    id: 'meche',
+    name: 'Doña Meche',
+    personality: 'La abuelita consentidora del barrio',
+    voiceStyle: 'dona',
+    fiadoChance: 0.1,
+    paybackChance: 0.98,
+    fiadoReaction: 'understanding',
+    routine: ['Amanecer', 'Día'],
+    likes: ['pan_dulce', 'huevo', 'veladoras'],
+    variant: { skin: '#d49d73', hair: '#b8b8b8', shirt: '#7b3fe4', stripe: '#f5ebd1', hasMustache: false, hasRebozo: true, hasBun: true, hasGlasses: true, bodyScale: 0.94 },
+    dialogues: {
+      normal: [
+        {
+          spicy: '¡Buenos días, mijito! ¿Me das {prod} para la casa, por favor?',
+          clean: '¡Buenos días, joven! ¿Me da {prod} para la casa, por favor?',
+        },
+        {
+          spicy: '¡Ay, qué trabajador eres, hijo! Pásame {prod}, dios te bendiga.',
+          clean: '¡Qué trabajador es usted! Páseme {prod}, por favor.',
+        },
+      ],
+      shopGrown: [
+        {
+          spicy: '¡Qué bonita tienes tu tiendita, mijito! Ya parece de las de antes. Dame {prod}.',
+          clean: '¡Qué bonita tiene su tiendita! Dame {prod}, por favor.',
+        },
+      ],
+      missingProduct: [
+        {
+          spicy: '¡Ay, mijito! Se te acabó {prod}, no te apures, vengo mañana.',
+          clean: 'Se terminó {prod}, no se preocupe, regreso mañana.',
+        },
+      ],
+      fiadoAsk: [
+        {
+          spicy: 'Mijito, olvidé mi monedero en la mesa, ¿me fías {prod} para al rato?',
+          clean: 'Joven, olvidé mi monedero, ¿me fía {prod} para más tarde?',
+        },
+      ],
+      fiadoAccepted: [
+        { spicy: '¡Muchas gracias, mijo! Ahorita te mando a mi nieto con el pago.', clean: '¡Muchas gracias! Más tarde se lo pago.' },
+      ],
+      fiadoRejected: [
+        { spicy: 'No te preocupes, mijito, ahorita voy por mi cambio.', clean: 'No se preocupe, ahorita regreso con dinero.' },
+      ],
+      fiadoPayback: [
+        {
+          spicy: '¡Aquí está lo de hace rato y un extra, mijito! Y dame {prod}.',
+          clean: '¡Aquí tiene su pago doble! Y deme {prod}, por favor.',
+        },
+      ],
+      thanks: [
+        { spicy: '¡Que Dios te bendiga, mijito!', clean: '¡Muchas gracias, buen día!' },
+      ],
+    },
+  },
+  {
+    id: 'albanil',
+    name: 'El Güero',
+    personality: 'El albañil de la obra de enfrente',
+    fiadoChance: 0.25,
+    paybackChance: 0.85,
+    fiadoReaction: 'understanding',
+    routine: ['Amanecer', 'Día', 'Atardecer'],
+    likes: ['refrescos', 'tortillas', 'elotes'],
+    variant: { skin: '#dfb18a', hair: '#785a32', shirt: '#3b6ea5', stripe: '#f5c542', hasMustache: true, hasHelmet: true, hasVest: true, bodyScale: 1.1 },
+    dialogues: {
+      normal: [
+        {
+          spicy: '¡Qué onda, patrón! Venimos de colar la losa, pásame {prod} en corto.',
+          clean: '¡Buenas, patrón! Salimos un momento de la obra, pásame {prod}.',
+        },
+        {
+          spicy: '¡Está perro el sol allá arriba, maestro! Échame {prod}.',
+          clean: '¡Hace muchísimo sol en la obra! Échame {prod}, porfa.',
+        },
+      ],
+      shopGrown: [
+        {
+          spicy: '¡Órale, patrón, ya levantaste buen negocio! Dame {prod}.',
+          clean: '¡Qué bien levantó su negocio, patrón! Dame {prod}.',
+        },
+      ],
+      missingProduct: [
+        {
+          spicy: '¿Sin {prod}, patrón? Ni modo, ahí en la tarde pasamos.',
+          clean: '¿Se acabó {prod}? Bueno, pasamos más tarde.',
+        },
+      ],
+      fiadoAsk: [
+        {
+          spicy: 'Fíame {prod}, patrón, el sábado que nos rayen te doy el doble.',
+          clean: '¿Me fía {prod}, patrón? El sábado que nos paguen le doy el doble.',
+        },
+      ],
+      fiadoAccepted: [
+        { spicy: '¡Eso es todo, patrón! Gracias.', clean: '¡Muchas gracias, patrón!' },
+      ],
+      fiadoRejected: [
+        { spicy: 'Sin bronca, jefe, ahorita vemos.', clean: 'No hay problema, jefe.' },
+      ],
+      fiadoPayback: [
+        {
+          spicy: '¡Ya cayó la raya, patrón! Toma tu doble y dame {prod}.',
+          clean: '¡Ya nos pagaron, patrón! Aquí está el doble y deme {prod}.',
+        },
+      ],
+      thanks: [
+        { spicy: '¡Gracias, patrón, ahí seguimos en la obra!', clean: '¡Muchas gracias, patrón!' },
+      ],
+    },
+  },
+  {
+    id: 'yessy',
+    name: 'La Yessy',
+    personality: 'La chava del salón de uñas',
+    voiceStyle: 'dona',
+    fiadoChance: 0.2,
+    paybackChance: 0.85,
+    fiadoReaction: 'gossip',
+    routine: ['Día', 'Atardecer', 'Noche'],
+    likes: ['papitas', 'micheladas', 'chicles'],
+    variant: { skin: '#d9a782', hair: '#241412', shirt: '#e83e8c', stripe: '#ffffff', hasMustache: false, hasSunglasses: true, hasBun: true, bodyScale: 0.94 },
+    dialogues: {
+      normal: [
+        {
+          spicy: '¡Holis, veci! Dame {prod} rápido que dejé a una clienta con las uñas a medias.',
+          clean: '¡Hola, vecino! Dame {prod} rápido, por favor.',
+        },
+        {
+          spicy: 'Ay, qué calorón, veci. Pásame {prod} porfis.',
+          clean: 'Qué calor hace, vecino. Pásame {prod}, por favor.',
+        },
+      ],
+      shopGrown: [
+        {
+          spicy: '¡Qué aesthetic te quedó tu tiendita, veci! Dame {prod}.',
+          clean: '¡Qué bonita quedó tu tiendita! Dame {prod}, porfa.',
+        },
+      ],
+      missingProduct: [
+        {
+          spicy: '¡Ay no, cómo que no tienes {prod}! Qué oso, ahí luego vuelvo.',
+          clean: 'Ay, qué pena que no tengas {prod}. Luego vuelvo.',
+        },
+      ],
+      fiadoAsk: [
+        {
+          spicy: '¿Me fías {prod}, veci? Ahorita que me paguen unas acrílicas te doy el doble.',
+          clean: '¿Me fías {prod}, vecino? Más tarde te pago el doble.',
+        },
+      ],
+      fiadoAccepted: [
+        { spicy: '¡Mil gracias, veci! Eres un sol.', clean: '¡Muchas gracias, vecino!' },
+      ],
+      fiadoRejected: [
+        { spicy: 'Ay, qué serio saliste... bueno, ahí nos vemos.', clean: 'Bueno, entiendo... hasta luego.' },
+      ],
+      fiadoPayback: [
+        {
+          spicy: '¡Ya me pagaron las uñas! Toma el doble y dame {prod}.',
+          clean: '¡Aquí está tu pago doble! Y dame {prod}, porfa.',
+        },
+      ],
+      thanks: [
+        { spicy: '¡Byeee, veci!', clean: '¡Gracias, hasta luego!' },
+      ],
+    },
+  },
 ];
 
 export const MOOD_DIALOGUES = {
@@ -656,7 +882,7 @@ export const MOOD_DIALOGUES = {
   ],
 };
 
-const FEMALE_NPCS = new Set(['chismosa', 'enfermera', 'estudiante']);
+const FEMALE_NPCS = new Set(['chismosa', 'enfermera', 'estudiante', 'meche', 'yessy']);
 
 export function pickDialogueWithKey(neighbor, category, context, groseriasEnabled, lastUsedText) {
   const effectiveCat = neighbor.voiceStyle === 'dona' && MOOD_DIALOGUES[`${category}_dona`]

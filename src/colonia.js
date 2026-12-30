@@ -156,17 +156,30 @@ function createPerroModel(furHex = 0xa66b38) {
     group.add(ear);
   });
 
-  // 4 legs
+  // 4 legs (with hip pivots for walking animation)
+  const dogLegs = [];
   [
     [-0.09, 0.18],
     [0.09, 0.18],
     [-0.09, -0.18],
     [0.09, -0.18],
   ].forEach(([lx, lz]) => {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(lx, 0.2, lz);
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.07), furMat);
-    leg.position.set(lx, 0.1, lz);
-    group.add(leg);
+    leg.position.y = -0.1;
+    legPivot.add(leg);
+    group.add(legPivot);
+    dogLegs.push(legPivot);
   });
+
+  // Collar
+  const collar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.05, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0xe83e8c })
+  );
+  collar.position.set(0, 0.36, 0.18);
+  group.add(collar);
 
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.2), furMat);
   tail.position.set(0, 0.38, -0.32);
@@ -174,6 +187,7 @@ function createPerroModel(furHex = 0xa66b38) {
   group.add(tail);
 
   group.userData.tail = tail;
+  group.userData.legs = dogLegs;
   return group;
 }
 
@@ -228,25 +242,43 @@ function createCompetitorStore({ title, subtitle, bgHex, accentHex, textHex, wal
     cone.position.set(1.0, 0.82, 1.24);
     store.add(regOpen, cone);
   } else if (extraType === 'farmacia') {
-    // Dancing/waving low-poly mascot outside
+    // Dancing Doctor Simi-style mascot outside Farmacia Los Parecidos
     const mascot = new THREE.Group();
-    const coat = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38, 0.65, 0.25),
-      new THREE.MeshLambertMaterial({ color: 0xf4f6f8 })
-    );
-    coat.position.y = 0.65;
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.26, 0.26),
-      new THREE.MeshLambertMaterial({ color: 0xe3b18d })
-    );
-    head.position.y = 1.15;
-    const arm = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.45, 0.12),
-      new THREE.MeshLambertMaterial({ color: 0xf4f6f8 })
-    );
-    arm.position.set(0.26, 0.95, 0);
-    mascot.add(coat, head, arm);
-    mascot.position.set(1.35, 0.05, 1.65);
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf6f8fa });
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf0c29e });
+    const blueMat = new THREE.MeshLambertMaterial({ color: 0x1854a8 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.72, 8), whiteMat);
+    body.position.y = 0.56;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.06), blueMat);
+    tie.position.set(0, 0.66, 0.29);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.34), skinMat);
+    head.position.y = 1.12;
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.1, 0.36), whiteMat);
+    hair.position.set(0, 1.32, -0.02);
+    const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.06), whiteMat);
+    mustache.position.set(0, 1.04, 0.18);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.04), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+    eyeL.position.set(-0.08, 1.16, 0.17);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.08;
+
+    const armL = new THREE.Group();
+    armL.position.set(-0.34, 0.82, 0);
+    const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.14), whiteMat);
+    armLMesh.position.y = -0.18;
+    armL.add(armLMesh);
+
+    const armR = new THREE.Group();
+    armR.position.set(0.34, 0.82, 0);
+    const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.14), whiteMat);
+    armRMesh.position.y = -0.18;
+    armR.add(armRMesh);
+
+    mascot.add(body, tie, head, hair, mustache, eyeL, eyeR, armL, armR);
+    mascot.position.set(1.42, 0.05, 1.72);
+    mascot.userData.armL = armL;
+    mascot.userData.armR = armR;
     store.add(mascot);
     store.userData.mascot = mascot;
   } else if (extraType === 'bodega') {
@@ -622,12 +654,54 @@ export function createColonia(scene) {
   puestoFrutas.position.set(6.5, 0.05, -1.25);
   group.add(puestoFrutas);
 
-  // Street dogs (perros callejeros)
+  // Street dogs (perros callejeros caminando)
   const perros = [
-    { mesh: createPerroModel(0xa66b38), baseX: -3.2, z: -1.45, range: 1.8, speed: 0.7, phase: 0 },
-    { mesh: createPerroModel(0x3a322c), baseX: 4.4, z: -1.35, range: 2.2, speed: 0.55, phase: 2.1 },
-    { mesh: createPerroModel(0xd4b88c), baseX: 0.8, z: -8.6, range: 2.5, speed: 0.65, phase: 4.2 },
+    { mesh: createPerroModel(0xa66b38), baseX: -3.2, z: -1.45, range: 2.2, speed: 0.75, phase: 0 },
+    { mesh: createPerroModel(0x3a322c), baseX: 4.4, z: -1.35, range: 2.5, speed: 0.6, phase: 2.1 },
+    { mesh: createPerroModel(0xd4b88c), baseX: 0.8, z: -8.6, range: 2.8, speed: 0.7, phase: 4.2 },
+    { mesh: createPerroModel(0xc97b38), baseX: -9.5, z: -1.5, range: 2.0, speed: 0.8, phase: 1.1 },
   ];
+
+  // City details: sidewalk trees (jacarandas & ficus), speed bumps (topes), trash bins & bench
+  const treeCoords = [
+    [-7.8, -1.9, 0x9b5de5], // Jacaranda morada
+    [8.2, -1.9, 0x2f8a3e],
+    [-13.0, -8.5, 0x2f8a3e],
+    [13.0, -8.5, 0x9b5de5],
+  ];
+  treeCoords.forEach(([tx, tz, leafColor]) => {
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.18, 1.6, 6),
+      new THREE.MeshLambertMaterial({ color: 0x5c3a21 })
+    );
+    trunk.position.set(tx, 0.85, tz);
+    const crown = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.95, 0),
+      new THREE.MeshLambertMaterial({ color: leafColor })
+    );
+    crown.position.set(tx, 2.05, tz);
+    group.add(trunk, crown);
+  });
+
+  // Yellow street speed bumps (topes)
+  [-6.5, 6.5].forEach((tx) => {
+    const tope = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.08, 5.6),
+      new THREE.MeshLambertMaterial({ color: 0xf5c542 })
+    );
+    tope.position.set(tx, -0.01, -5.2);
+    group.add(tope);
+  });
+
+  // Trash bins & bench
+  [-2.5, 3.2].forEach((bx) => {
+    const bin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.15, 0.55, 6),
+      new THREE.MeshLambertMaterial({ color: 0x3b6ea5 })
+    );
+    bin.position.set(bx, 0.32, -2.0);
+    group.add(bin);
+  });
 
   perros.forEach((p) => {
     p.mesh.position.set(p.baseX, 0.05, p.z);
@@ -849,11 +923,23 @@ export function createColonia(scene) {
       if (p.mesh.userData.tail) {
         p.mesh.userData.tail.rotation.y = Math.sin(elapsed * 9 + p.phase) * 0.45;
       }
+      if (p.mesh.userData.legs) {
+        const legSwing = Math.sin(elapsed * 10 + p.phase) * 0.42;
+        p.mesh.userData.legs[0].rotation.x = legSwing;
+        p.mesh.userData.legs[1].rotation.x = -legSwing;
+        p.mesh.userData.legs[2].rotation.x = -legSwing;
+        p.mesh.userData.legs[3].rotation.x = legSwing;
+      }
     });
 
-    // Mascot wiggle at Farmacia Los Parecidos
+    // Doctor Simi-style mascot dancing happily outside Farmacia Los Parecidos
     if (farmaciaStore.userData.mascot) {
-      farmaciaStore.userData.mascot.rotation.z = Math.sin(elapsed * 4.5) * 0.1;
+      const m = farmaciaStore.userData.mascot;
+      m.position.y = 0.05 + Math.abs(Math.sin(elapsed * 5.2)) * 0.14;
+      m.rotation.z = Math.sin(elapsed * 3.8) * 0.14;
+      m.rotation.y = Math.sin(elapsed * 2.2) * 0.35;
+      if (m.userData.armL) m.userData.armL.rotation.z = 0.6 + Math.sin(elapsed * 7) * 0.55;
+      if (m.userData.armR) m.userData.armR.rotation.z = -0.6 - Math.sin(elapsed * 7) * 0.55;
     }
 
     // Stall & competitor lights brighten at dusk/night

@@ -72,15 +72,21 @@ export function createVecinoModel(variant = {}) {
     hasHat = false,
     hasApron = false,
     hasTie = false,
+    hasHelmet = false,
+    hasVest = false,
+    hasChain = false,
+    hasBun = false,
+    hasRebozo = false,
+    hasSunglasses = false,
     bodyScale = 1.0,
   } = variant;
 
   const group = new THREE.Group();
 
   const faceMats = {
-    calm: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'calm', hasGlasses) }),
-    impatient: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'impatient', hasGlasses) }),
-    angry: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'angry', hasGlasses) }),
+    calm: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'calm', hasGlasses || hasSunglasses) }),
+    impatient: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'impatient', hasGlasses || hasSunglasses) }),
+    angry: new THREE.MeshLambertMaterial({ map: createNeighborFaceTexture(skin, hair, hasMustache, 'angry', hasGlasses || hasSunglasses) }),
   };
   const shirtTex = createShirtTexture(shirt, stripe);
 
@@ -142,6 +148,38 @@ export function createVecinoModel(variant = {}) {
     group.add(apron);
   }
 
+  if (hasVest) {
+    const vest = new THREE.Mesh(
+      new THREE.BoxGeometry(0.41 * bodyScale, 0.44, 0.24 * bodyScale),
+      new THREE.MeshLambertMaterial({ color: 0xff6b2b })
+    );
+    vest.position.set(0, 1.0, 0);
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42 * bodyScale, 0.06, 0.25 * bodyScale),
+      new THREE.MeshBasicMaterial({ color: 0xd9ff47 })
+    );
+    strip.position.set(0, 0.92, 0);
+    group.add(vest, strip);
+  }
+
+  if (hasRebozo) {
+    const rebozo = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42 * bodyScale, 0.18, 0.26 * bodyScale),
+      new THREE.MeshLambertMaterial({ color: 0x7b3fe4 })
+    );
+    rebozo.position.set(0, 1.16, 0);
+    group.add(rebozo);
+  }
+
+  if (hasChain) {
+    const chain = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.04, 0.03),
+      new THREE.MeshBasicMaterial({ color: 0xffd859 })
+    );
+    chain.position.set(0, 1.16, 0.12 * bodyScale);
+    group.add(chain);
+  }
+
   // Arms (pivot at shoulder y = 1.2)
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.26, 1.2, 0);
@@ -200,7 +238,25 @@ export function createVecinoModel(variant = {}) {
       new THREE.MeshLambertMaterial({ color: 0xc2a26b })
     );
     crown.position.set(0, 1.62, 0);
-    group.add(brim, crown);
+  } else if (hasHelmet) {
+    const helmet = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.17, 0.12, 8),
+      new THREE.MeshLambertMaterial({ color: 0xf5c542 })
+    );
+    helmet.position.set(0, 1.58, 0);
+    const brim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.03, 0.12),
+      new THREE.MeshLambertMaterial({ color: 0xf5c542 })
+    );
+    brim.position.set(0, 1.53, 0.15);
+    group.add(helmet, brim);
+  } else if (hasBun) {
+    const bun = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.12, 0.12),
+      hairMat
+    );
+    bun.position.set(0, 1.56, -0.1);
+    group.add(bun);
   }
 
   // Floating 3D patience bar above head
