@@ -473,23 +473,26 @@ heistBodegaBtn.addEventListener('click', () => {
 let organizeMode = false;
 let selectedArrangeId = null;
 let draggingArrangeId = null;
+let dragOffsetX = 0;
+let dragOffsetZ = 0;
 
 function setOrganizeMode(active) {
   organizeMode = active;
   draggingArrangeId = null;
   moreDrawer.classList.add('hidden');
   organizeBar.classList.toggle('hidden', !active);
+  hintTextEl.classList.toggle('hidden', active);
   organizeBtn.style.borderColor = active ? '#4be374' : '';
   if (!active) {
     selectedArrangeId = null;
-    orgSelectedLabel.textContent = 'Arrastra un mueble, adorno o producto';
+    orgSelectedLabel.textContent = 'Toca para mover';
   } else {
     if (getCameraMode() !== 'counter') {
       setCameraMode('counter');
       toggleModeLabel.textContent = 'Calle';
       streetDpad.classList.add('hidden');
     }
-    orgSelectedLabel.textContent = 'Toca y arrastra un producto, mueble o adorno';
+    orgSelectedLabel.textContent = 'Toca un objeto';
   }
 }
 
@@ -1350,12 +1353,18 @@ canvas.addEventListener('pointerdown', (e) => {
     raycaster.setFromCamera(pointerNdc, camera);
     const arrangeHits = raycaster.intersectObjects(getArrangeableObjects(), true);
     if (arrangeHits.length > 0) {
-      const obj = arrangeHits[0].object;
+      // Prefer exact visible mesh hit (not invisible wide hitboxes) if multiple overlap
+      const exactHit = arrangeHits.find((h) => h.object.visible) || arrangeHits[0];
+      const obj = exactHit.object;
       const aid = obj.userData.arrangeId || obj.userData.productId;
       if (aid) {
         selectedArrangeId = aid;
         draggingArrangeId = aid;
-        orgSelectedLabel.textContent = `Arrastrando: ${aid.toUpperCase()}`;
+        const entry = getLayoutEntry(aid);
+        const hit = getPointerPlaneHit(nx, ny, entry.y ?? 0.97);
+        dragOffsetX = hit ? entry.x - hit.x : 0;
+        dragOffsetZ = hit ? entry.z - hit.z : 0;
+        orgSelectedLabel.textContent = aid.toUpperCase();
         canvas.setPointerCapture(e.pointerId);
         return;
       }
@@ -1375,13 +1384,15 @@ canvas.addEventListener('pointermove', (e) => {
     const entry = getLayoutEntry(draggingArrangeId);
     const hit = getPointerPlaneHit(nx, ny, entry.y ?? 0.97);
     if (hit) {
-      const check = isValidShopPlacement(draggingArrangeId, hit.x, hit.z);
+      const targetX = hit.x + dragOffsetX;
+      const targetZ = hit.z + dragOffsetZ;
+      const check = isValidShopPlacement(draggingArrangeId, targetX, targetZ);
       if (check.ok) {
-        entry.x = Number(hit.x.toFixed(2));
-        entry.z = Number(hit.z.toFixed(2));
+        entry.x = Number(targetX.toFixed(2));
+        entry.z = Number(targetZ.toFixed(2));
         updateHUD();
       } else {
-        hintTextEl.textContent = check.reason;
+        orgSelectedLabel.textContent = '¡No tapes ahí!';
       }
     }
     return;
@@ -1407,7 +1418,7 @@ canvas.addEventListener('pointerup', (e) => {
       canvas.releasePointerCapture(e.pointerId);
     }
     saveGameState(gameState);
-    orgSelectedLabel.textContent = `Seleccionado: ${selectedArrangeId.toUpperCase()} (listo)`;
+    orgSelectedLabel.textContent = selectedArrangeId.toUpperCase();
     return;
   }
 

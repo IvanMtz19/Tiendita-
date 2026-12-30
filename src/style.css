@@ -688,34 +688,44 @@ body.force-landscape .hint-text {
 
 .organize-bar {
   pointer-events: auto;
-  align-self: center;
-  background: var(--bg-panel);
+  position: absolute;
+  left: 50%;
+  bottom: max(0.45rem, env(safe-area-inset-left, 0px));
+  transform: translateX(-50%);
+  background: rgba(12, 14, 24, 0.92);
   border: 2px solid var(--text-gold);
-  box-shadow: 4px 4px 0 #05060b;
-  padding: 0.5rem 0.7rem;
-  margin-bottom: 0.5rem;
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 #05060b;
+  padding: 0.3rem 0.55rem;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 0.4rem;
-  max-width: 96vw;
-}
-
-.organize-bar.hidden {
-  display: none;
+  gap: 0.45rem;
+  max-width: 94%;
+  flex-wrap: nowrap;
+  z-index: 6;
 }
 
 .org-label {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-gold);
+  white-space: nowrap;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .org-controls {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.org-controls .retro-btn {
+  padding: 0.25rem 0.45rem;
+  font-size: 0.72rem;
 }
 
 .product-row {
