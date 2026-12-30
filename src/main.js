@@ -18,6 +18,8 @@ import {
   setMusicEnabled,
   setVoiceMode,
   speakDialogue,
+  preloadVoice,
+  isVoicePlaying,
   unlockAudio,
 } from './audio.js';
 
@@ -986,7 +988,24 @@ function spawnNextVecino() {
     patience: 1.0,
     patienceRate,
     mood: 'calm',
+    preloadedOrder: null,
   };
+
+  // Pre-fetch the neighbor's opening line while they walk up to the window
+  const { level } = getShopGrowthInfo(gameState);
+  const stock = gameState.stock[requestedProduct.id] || 0;
+  let preCat = level >= 3 && Math.random() < 0.45 ? 'shopGrown' : 'normal';
+  if (stock <= 0) preCat = 'missingProduct';
+  if (!isThief && stock > 0 && activeVecino.paybackAmount <= 0) {
+    const preD = chooseDialogue(neighbor, preCat, requestedProduct);
+    activeVecino.preloadedOrder = preD;
+    preloadVoice(preD.text, neighbor.id);
+    // Also warm up their thanks line in background
+    const preThanks = chooseDialogue(neighbor, 'thanks', requestedProduct);
+    activeVecino.preloadedThanks = preThanks;
+    preloadVoice(preThanks.text, neighbor.id);
+  }
+
   vecinoState = 'ARRIVING';
   speechBubble.classList.add('hidden');
   fiadoActionsEl.classList.add('hidden');
@@ -1091,7 +1110,7 @@ function startNeighborOrder() {
   } else if (mem.served >= 3 && Math.random() < 0.4) {
     category = 'rememberGood';
   }
-  const d = chooseDialogue(neighbor, category, product);
+  const d = activeVecino.preloadedOrder || chooseDialogue(neighbor, category, product);
   showSpeech(neighbor, d.text, false, false, d.voiceKey);
   vecinoState = 'ORDERING';
   sobrinoTimer = SOBRINO_INTERVAL_SEC;
@@ -1153,7 +1172,9 @@ function dispatchProduct(productId, bySobrino = false) {
   }
 
   const thanksCat = isLiked && Math.random() < 0.6 ? 'favoriteProduct' : 'thanks';
-  const thanksD = chooseDialogue(activeVecino.neighbor, thanksCat, prod);
+  const thanksD = thanksCat === 'thanks' && activeVecino.preloadedThanks
+    ? activeVecino.preloadedThanks
+    : chooseDialogue(activeVecino.neighbor, thanksCat, prod);
   showSpeech(activeVecino.neighbor, thanksD.text, false, false, thanksD.voiceKey);
   vecinoState = 'LEAVING';
   stateTimer = 0.85;
@@ -1593,13 +1614,13 @@ function updateVecino(dt, elapsed) {
 
     if (activeVecino.patience < 0.25 && activeVecino.mood !== 'angry') {
       setVecinoMood(activeVecino, 'angry');
-      if (vecinoState === 'ORDERING') {
+      if (vecinoState === 'ORDERING' && !isVoicePlaying()) {
         const d = chooseDialogue(activeVecino.neighbor, 'angry', activeVecino.product);
         showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
       }
     } else if (activeVecino.patience < 0.6 && activeVecino.patience >= 0.25 && activeVecino.mood === 'calm') {
       setVecinoMood(activeVecino, 'impatient');
-      if (vecinoState === 'ORDERING') {
+      if (vecinoState === 'ORDERING' && !isVoicePlaying()) {
         const d = chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
         showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
       }

@@ -7,8 +7,10 @@ let musicEnabled = true;
 let voiceMode = 'system'; // 'system' | 'retro' | 'off'
 let retroVoiceTimer = null;
 const voiceBufferCache = new Map();
+const voiceInflight = new Map();
 let currentVoiceSource = null;
 let currentVoiceAbort = null;
+let pendingSpeech = null;
 
 function getCtx() {
   if (!audioCtx) {
@@ -97,8 +99,17 @@ export function startBackgroundMusic() {
 }
 
 export function unlockAudio() {
-  getCtx();
+  const ctx = getCtx();
   if (musicEnabled) startBackgroundMusic();
+  if (pendingSpeech && ctx) {
+    const { text, neighborId } = pendingSpeech;
+    pendingSpeech = null;
+    if (ctx.state === 'running') {
+      speakDialogue(text, neighborId);
+    } else {
+      ctx.resume().then(() => speakDialogue(text, neighborId)).catch(() => {});
+    }
+  }
 }
 
 // NPC Voices: 'retro' (Web Audio Animal-Crossing/PS1 style, distinct male/female) or 'system' (Web Speech API)
@@ -211,9 +222,51 @@ function speakSystemFallback(text, neighborId) {
   }
 }
 
+export function isVoicePlaying() {
+  return Boolean(currentVoiceSource);
+}
+
+export function preloadVoice(text, neighborId = 'fiador') {
+  if (voiceMode !== 'system' || !text) return Promise.resolve(null);
+  const cleanText = text.replace(/\*/g, '').trim();
+  const cacheKey = `${neighborId}:${cleanText}`;
+  if (voiceBufferCache.has(cacheKey)) return Promise.resolve(voiceBufferCache.get(cacheKey));
+  if (voiceInflight.has(cacheKey)) return voiceInflight.get(cacheKey);
+
+  const ctx = getCtx();
+  const url = `/api/tts?text=${encodeURIComponent(cleanText)}&npc=${encodeURIComponent(neighborId)}`;
+  const p = fetch(url)
+    .then((resp) => {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.arrayBuffer();
+    })
+    .then((arr) => (ctx ? ctx.decodeAudioData(arr) : null))
+    .then((buf) => {
+      voiceInflight.delete(cacheKey);
+      if (buf) {
+        if (voiceBufferCache.size > 80) {
+          const firstKey = voiceBufferCache.keys().next().value;
+          voiceBufferCache.delete(firstKey);
+        }
+        voiceBufferCache.set(cacheKey, buf);
+      }
+      return buf;
+    })
+    .catch(() => {
+      voiceInflight.delete(cacheKey);
+      return null;
+    });
+
+  voiceInflight.set(cacheKey, p);
+  return p;
+}
+
 async function playVoiceBuffer(text, neighborId) {
   const ctx = getCtx();
-  if (!ctx || ctx.state !== 'running') return;
+  if (!ctx || ctx.state !== 'running') {
+    pendingSpeech = { text, neighborId };
+    return;
+  }
 
   stopCurrentVoice();
   const controller = new AbortController();
@@ -225,17 +278,8 @@ async function playVoiceBuffer(text, neighborId) {
   try {
     let buffer = voiceBufferCache.get(cacheKey);
     if (!buffer) {
-      const url = `/api/tts?text=${encodeURIComponent(cleanText)}&npc=${encodeURIComponent(neighborId)}`;
-      const resp = await fetch(url, { signal: controller.signal });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const arr = await resp.arrayBuffer();
-      if (controller.signal.aborted) return;
-      buffer = await ctx.decodeAudioData(arr);
-      if (voiceBufferCache.size > 80) {
-        const firstKey = voiceBufferCache.keys().next().value;
-        voiceBufferCache.delete(firstKey);
-      }
-      voiceBufferCache.set(cacheKey, buffer);
+      buffer = await preloadVoice(cleanText, neighborId);
+      if (!buffer) throw new Error('TTS unavailable');
     }
 
     if (controller.signal.aborted || voiceMode !== 'system') return;
