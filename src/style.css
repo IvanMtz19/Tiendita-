@@ -74,6 +74,18 @@ body.force-landscape .shop-dialog {
   max-width: 90dvh;
 }
 
+body.force-landscape dialog.shop-dialog[open] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  width: min(34rem, calc(var(--vis-h, 90dvh) - 1.5rem));
+  max-width: none;
+  max-height: calc(var(--vis-w, 90dvw) - 1.5rem);
+  overflow-y: auto;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
 #game-canvas {
   display: block;
   width: 100%;
