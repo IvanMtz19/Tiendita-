@@ -6,9 +6,9 @@ let musicStep = 0;
 let musicEnabled = true;
 let voiceMode = 'system'; // 'system' | 'retro' | 'off'
 let retroVoiceTimer = null;
-let voiceAudio = typeof Audio !== 'undefined' ? new Audio() : null;
-let voiceAudioUnlocked = false;
-const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+const voiceBufferCache = new Map();
+let currentVoiceSource = null;
+let currentVoiceAbort = null;
 
 function getCtx() {
   if (!audioCtx) {
@@ -99,26 +99,6 @@ export function startBackgroundMusic() {
 export function unlockAudio() {
   getCtx();
   if (musicEnabled) startBackgroundMusic();
-  if (voiceAudio && !voiceAudioUnlocked) {
-    try {
-      voiceAudio.src = SILENT_WAV;
-      voiceAudio.muted = true;
-      const p = voiceAudio.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          voiceAudio.pause();
-          voiceAudio.muted = false;
-          voiceAudioUnlocked = true;
-        }).catch(() => {
-          voiceAudio.muted = false;
-        });
-      } else {
-        voiceAudioUnlocked = true;
-      }
-    } catch {
-      voiceAudio.muted = false;
-    }
-  }
 }
 
 // NPC Voices: 'retro' (Web Audio Animal-Crossing/PS1 style, distinct male/female) or 'system' (Web Speech API)
@@ -160,15 +140,29 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
   };
 }
 
+function stopCurrentVoice() {
+  if (currentVoiceAbort) {
+    currentVoiceAbort.abort();
+    currentVoiceAbort = null;
+  }
+  if (currentVoiceSource) {
+    try {
+      currentVoiceSource.stop();
+      currentVoiceSource.disconnect();
+    } catch {
+      // Ignore already stopped
+    }
+    currentVoiceSource = null;
+  }
+}
+
 export function setVoiceMode(mode) {
   voiceMode = mode;
   if (retroVoiceTimer) {
     clearInterval(retroVoiceTimer);
     retroVoiceTimer = null;
   }
-  if (voiceAudio && mode !== 'system') {
-    voiceAudio.pause();
-  }
+  stopCurrentVoice();
   if (mode !== 'system' && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -217,6 +211,48 @@ function speakSystemFallback(text, neighborId) {
   }
 }
 
+async function playVoiceBuffer(voiceKey, text, neighborId) {
+  const ctx = getCtx();
+  if (!ctx || ctx.state !== 'running') return;
+
+  stopCurrentVoice();
+  const controller = new AbortController();
+  currentVoiceAbort = controller;
+
+  try {
+    let buffer = voiceBufferCache.get(voiceKey);
+    if (!buffer) {
+      const resp = await fetch(`/voices/${voiceKey}.mp3`, { signal: controller.signal });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const arr = await resp.arrayBuffer();
+      if (controller.signal.aborted) return;
+      buffer = await ctx.decodeAudioData(arr);
+      if (voiceBufferCache.size > 60) {
+        const firstKey = voiceBufferCache.keys().next().value;
+        voiceBufferCache.delete(firstKey);
+      }
+      voiceBufferCache.set(voiceKey, buffer);
+    }
+
+    if (controller.signal.aborted || voiceMode !== 'system') return;
+
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buffer;
+    gain.gain.value = 0.95;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.onended = () => {
+      if (currentVoiceSource === src) currentVoiceSource = null;
+    };
+    currentVoiceSource = src;
+    src.start(0);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    speakSystemFallback(text, neighborId);
+  }
+}
+
 export function speakDialogue(text, neighborId = 'fiador', voiceKey = null, useClip = true) {
   if (voiceMode === 'off' || !text) return;
   if (voiceMode === 'retro') {
@@ -224,24 +260,10 @@ export function speakDialogue(text, neighborId = 'fiador', voiceKey = null, useC
     return;
   }
 
-  if (voiceAudio && voiceKey && useClip) {
-    try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-      voiceAudio.pause();
-      voiceAudio.muted = false;
-      voiceAudio.src = `/voices/${voiceKey}.mp3`;
-      voiceAudio.volume = 0.95;
-      const p = voiceAudio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          // Only fall back to system TTS if file is genuinely missing/unplayable, not autoplay block
-          if (voiceAudioUnlocked) speakSystemFallback(text, neighborId);
-        });
-      }
-      return;
-    } catch {
-      // Fallback to speechSynthesis
-    }
+  if (voiceKey && useClip) {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    playVoiceBuffer(voiceKey, text, neighborId);
+    return;
   }
 
   speakSystemFallback(text, neighborId);
