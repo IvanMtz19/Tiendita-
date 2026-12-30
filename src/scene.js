@@ -197,6 +197,22 @@ export function createTienditaScene(canvas) {
   rightIntWall.position.set(1.6, 1.35, 1.4);
   exteriorRoot.add(rightIntWall);
 
+  const backIntWall = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.7, 0.15), interiorWallMat);
+  backIntWall.position.set(0, 1.35, 2.9);
+  exteriorRoot.add(backIntWall);
+
+  const backBulbMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.08, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0xffe29a })
+  );
+  backBulbMesh.position.set(0, 2.52, 3.85);
+  backBulbMesh.visible = false;
+  exteriorRoot.add(backBulbMesh);
+
+  const backIntLight = new THREE.PointLight(0xffd27d, 0, 7);
+  backIntLight.position.set(0, 2.38, 3.85);
+  exteriorRoot.add(backIntLight);
+
   // Counter (mostrador)
   const counterBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.92, 0.62), woodMat);
   counterBase.position.set(0, 0.46, 0.35);
@@ -549,6 +565,68 @@ export function createTienditaScene(canvas) {
   guardDogGroup.visible = false;
   exteriorRoot.add(guardDogGroup);
 
+  // Pasillo de góndolas (central retail aisle in expanded back room)
+  const gondolaGroup = new THREE.Group();
+  const gondolaSpine = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 1.48, 1.5),
+    new THREE.MeshLambertMaterial({ color: 0x3b4454 })
+  );
+  gondolaSpine.position.y = 0.74;
+  gondolaGroup.add(gondolaSpine);
+  const gondolaShelfMat = new THREE.MeshLambertMaterial({ color: 0xd9dfe8 });
+  const gondolaColors = [0xf5c542, 0xe83e8c, 0x3bc9ff, 0x4be374, 0xff6b2b, 0x1fb8b2];
+  for (let row = 0; row < 3; row++) {
+    const sy = 0.36 + row * 0.42;
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 1.46), gondolaShelfMat);
+    shelf.position.y = sy;
+    gondolaGroup.add(shelf);
+    for (let slot = 0; slot < 4; slot++) {
+      const sz = -0.5 + slot * 0.34;
+      [-0.16, 0.16].forEach((sx, sideIdx) => {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.22, 0.22),
+          new THREE.MeshLambertMaterial({ color: gondolaColors[(row * 4 + slot + sideIdx) % gondolaColors.length] })
+        );
+        box.position.set(sx, sy + 0.13, sz);
+        gondolaGroup.add(box);
+      });
+    }
+  }
+  gondolaGroup.position.set(0, 0, 3.65);
+  gondolaGroup.visible = false;
+  exteriorRoot.add(gondolaGroup);
+
+  // Tele en la tiendita (mounted on upper right interior wall)
+  const teleGroup = new THREE.Group();
+  const tvMount = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.08, 0.08),
+    new THREE.MeshLambertMaterial({ color: 0x181b1e })
+  );
+  tvMount.position.set(0.16, 0, 0);
+  const tvCase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.46, 0.68),
+    new THREE.MeshLambertMaterial({ color: 0x1e222a })
+  );
+  const tvScreenMat = new THREE.MeshBasicMaterial({ color: 0x3bc9ff });
+  const tvScreen = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.36, 0.56), tvScreenMat);
+  tvScreen.position.set(-0.095, 0, 0);
+  teleGroup.add(tvMount, tvCase, tvScreen);
+  teleGroup.position.set(1.42, 2.02, 1.45);
+  teleGroup.rotation.y = 0.28;
+  teleGroup.visible = false;
+  exteriorRoot.add(teleGroup);
+
+  function setTeleScreen(elapsed, isBlackout = false) {
+    if (!teleGroup.visible) return;
+    if (isBlackout) {
+      tvScreenMat.color.setHex(0x0b0e14);
+      return;
+    }
+    const tvPalette = [0x3bc9ff, 0x4be374, 0xf5c542, 0xe83e8c, 0x9cf0ff];
+    const idx = Math.floor(elapsed * 1.4) % tvPalette.length;
+    tvScreenMat.color.setHex(tvPalette[idx]);
+  }
+
   // Tag furniture for Organize Mode
   refriGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'refri'; });
   estantesGroup.traverse((o) => { if (o.isMesh) o.userData.arrangeId = 'estantes'; });
@@ -685,16 +763,19 @@ export function createTienditaScene(canvas) {
     applyLayout(layoutMap);
   }
 
+  let isShopExpanded = false;
+
   function isValidShopPlacement(id, x, z) {
+    const maxZ = isShopExpanded ? 4.6 : 2.2;
     const isFurniture = id === 'refri' || id === 'estantes' || id === 'planta_interior';
     if (isFurniture) {
-      if (x < -1.4 || x > 1.35 || z < 0.72 || z > 2.2) return { ok: false, reason: 'Fuera del local.' };
+      if (x < -1.4 || x > 1.35 || z < 0.72 || z > maxZ) return { ok: false, reason: 'Fuera del local.' };
       if (Math.abs(x) < 0.75 && z < 0.95) return { ok: false, reason: '¡No puedes tapar la ventanilla!' };
-      if (Math.abs(x) < 0.5 && z > 1.5) return { ok: false, reason: '¡No puedes tapar la puerta!' };
+      if (Math.abs(x) < 0.5 && z > 1.5 && z < 2.2) return { ok: false, reason: '¡No puedes tapar el paso!' };
       return { ok: true };
     }
     if (id === 'posters' || id === 'calendario' || id === 'focos_colores') {
-      if (x < -1.55 || x > 1.55 || z < 0.25 || z > 2.1) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
+      if (x < -1.55 || x > 1.55 || z < 0.25 || z > maxZ) return { ok: false, reason: 'Colócalo dentro de la tienda.' };
       return { ok: true };
     }
     if (x < -1.3 || x > 1.3 || z < 0.08 || z > 0.62) {
@@ -716,6 +797,19 @@ export function createTienditaScene(canvas) {
 
   function syncUpgrades(upgrades = [], layoutMap = {}) {
     const has = (id) => upgrades.includes(id);
+    isShopExpanded = has('local_ampliado');
+    interiorFloor.scale.z = isShopExpanded ? 1.75 : 1;
+    interiorFloor.position.z = isShopExpanded ? 2.52 : 1.4;
+    ceiling.scale.z = isShopExpanded ? 1.75 : 1;
+    ceiling.position.z = isShopExpanded ? 2.52 : 1.4;
+    leftIntWall.scale.z = isShopExpanded ? 1.75 : 1;
+    leftIntWall.position.z = isShopExpanded ? 2.52 : 1.4;
+    rightIntWall.scale.z = isShopExpanded ? 1.75 : 1;
+    rightIntWall.position.z = isShopExpanded ? 2.52 : 1.4;
+    backIntWall.position.z = isShopExpanded ? 5.08 : 2.9;
+    backBulbMesh.visible = isShopExpanded;
+    backIntLight.intensity = isShopExpanded ? 1.6 : 0;
+
     interiorWallMat.color.setHex(has('pintura') ? 0x1fb8b2 : 0xf5c542);
     counterTrim.visible = has('pintura');
     rotuloMesh.visible = has('rotulo');
@@ -727,6 +821,9 @@ export function createTienditaScene(canvas) {
     espejoMesh.visible = has('espejos');
     camaraGroup.visible = has('camaras');
     guardDogGroup.visible = has('perro_guardian');
+    teleGroup.visible = has('tele_tienda');
+    gondolaGroup.visible = has('pasillo_gondolas');
+    gondolaGroup.position.z = isShopExpanded ? 3.65 : 1.95;
     applyLayout(layoutMap);
   }
 
@@ -1216,6 +1313,7 @@ export function createTienditaScene(canvas) {
     setShopOpenVisual,
     setAltarCandlesLit,
     setMaquinitaJammed,
+    setTeleScreen,
     setCameraMode,
     getCameraMode,
     getNearbyStore,

@@ -145,6 +145,7 @@ const {
   setShopOpenVisual,
   setAltarCandlesLit,
   setMaquinitaJammed,
+  setTeleScreen,
   setCameraMode,
   getCameraMode,
   getNearbyStore,
@@ -1100,6 +1101,7 @@ function spawnNextVecino() {
 
   const baseRate = neighbor.id === 'godin' ? 1 / 14 : 1 / 18;
   let patienceMult = gameState.upgrades.includes('luces') ? 0.75 : 1.0;
+  if (gameState.upgrades.includes('tele_tienda')) patienceMult *= 0.65;
   if (gameState.ornaments.includes('radio')) patienceMult *= 0.8;
   if (gameState.ornaments.includes('focos_colores')) patienceMult *= 0.9;
   const patienceRate = baseRate * patienceMult;
@@ -1273,10 +1275,12 @@ function completeSale(prod, bySobrino = false, taskBonus = 0, taskLabel = '') {
   const tipMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.tipMultiplier : 1.0;
   const tip = Math.round(tipUpgrade * tipMult) + (isLiked ? 1 : 0);
   const isColdDrink = prod.id === 'refrescos' || prod.id === 'hielo' || prod.id === 'micheladas';
+  const isGondolaItem = ['papitas', 'pan_dulce', 'jabon', 'veladoras', 'tortillas', 'huevo'].includes(prod.id);
   const isBlackoutNow = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
   const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(prod.price * 0.3) : 0;
+  const gondolaBonus = isGondolaItem && gameState.upgrades.includes('pasillo_gondolas') ? Math.round(prod.price * 0.25) : 0;
   const gatoBonus = gameState.ornaments.includes('gato') ? 2 : 0;
-  const earned = prod.price + refriBonus + tip + gatoBonus + taskBonus;
+  const earned = prod.price + refriBonus + gondolaBonus + tip + gatoBonus + taskBonus;
 
   const mem = getMemory(activeVecino.neighbor.id);
   mem.served += 1;
@@ -1294,7 +1298,7 @@ function completeSale(prod, bySobrino = false, taskBonus = 0, taskLabel = '') {
   }
   const floatTxt = taskLabel
     ? `${taskLabel} +$${earned}`
-    : (tip > 0 ? `+$${prod.price + refriBonus} (+$${tip} propina)` : `+$${earned}`);
+    : (tip > 0 ? `+$${prod.price + refriBonus + gondolaBonus} (+$${tip} propina)` : `+$${earned}`);
   triggerFloatingGain(floatTxt);
   bounceProductId = prod.id;
   bounceTimer = 1;
@@ -2004,6 +2008,7 @@ function animate() {
   const elapsed = clock.elapsedTime;
 
   const isBlackout = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
+  setTeleScreen(elapsed, isBlackout);
   if (gameState.upgrades.includes('maquinita') && !isBlackout && !inStartMenu) {
     if (!maquinitaJammed) {
       maquinitaTimer -= dt;

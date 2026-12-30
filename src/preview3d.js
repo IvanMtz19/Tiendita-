@@ -82,6 +82,38 @@ export function createPreview3D(canvas) {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.22), new THREE.MeshLambertMaterial({ color: 0xfff5e0 }));
       head.position.y = 0.46;
       g.add(body, head);
+    } else if (id === 'tele_tienda') {
+      const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.24), new THREE.MeshLambertMaterial({ color: 0x1e222a }));
+      tvBody.position.y = 0.42;
+      const tvScr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.04), new THREE.MeshBasicMaterial({ color: 0x3bc9ff }));
+      tvScr.position.set(0, 0.42, 0.12);
+      const antL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), new THREE.MeshLambertMaterial({ color: 0xc8ced6 }));
+      antL.position.set(-0.08, 0.68, 0);
+      antL.rotation.z = 0.35;
+      const antR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), new THREE.MeshLambertMaterial({ color: 0xc8ced6 }));
+      antR.position.set(0.08, 0.68, 0);
+      antR.rotation.z = -0.35;
+      g.add(tvBody, tvScr, antL, antR);
+    } else if (id === 'local_ampliado') {
+      const flr = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.66), new THREE.MeshLambertMaterial({ color: 0x4d4640 }));
+      flr.position.y = 0.1;
+      const wL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.66), new THREE.MeshLambertMaterial({ color: 0x1fb8b2 }));
+      wL.position.set(-0.3, 0.32, 0);
+      const wR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.66), new THREE.MeshLambertMaterial({ color: 0x1fb8b2 }));
+      wR.position.set(0.3, 0.32, 0);
+      const wB = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.44, 0.06), new THREE.MeshLambertMaterial({ color: 0xe83e8c }));
+      wB.position.set(0, 0.32, -0.3);
+      g.add(flr, wL, wR, wB);
+    } else if (id === 'pasillo_gondolas') {
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.56), new THREE.MeshLambertMaterial({ color: 0x3b4454 }));
+      rack.position.y = 0.34;
+      const colors = [0xf5c542, 0xe83e8c, 0x3bc9ff, 0x4be374];
+      for (let i = 0; i < 4; i++) {
+        const pkg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.11), new THREE.MeshLambertMaterial({ color: colors[i] }));
+        pkg.position.set(0, 0.22 + (i % 2) * 0.22, -0.14 + Math.floor(i / 2) * 0.28);
+        g.add(pkg);
+      }
+      g.add(rack);
     } else {
       // Generic colorful box for pintura, rotulo, luces, posters, radio, calendario, planta, focos
       const colorMap = {
@@ -181,6 +213,9 @@ export function getItemBadgeSvg(id) {
     planta_interior: '🪴',
     gato: '🐱',
     focos_colores: '✨',
+    local_ampliado: '🏗️',
+    tele_tienda: '📺',
+    pasillo_gondolas: '🛒',
   };
   return icons[id] || '📦';
 }

@@ -90,8 +90,13 @@ export function getShopGrowthInfo(state) {
   const salesScore = Math.min(1, state.despachados / 80);
   const repBonus = ((state.reputation ?? 50) - 50) / 500; // -0.10 to +0.10
   const paintBonus = state.upgrades?.includes('pintura') ? 0.05 : 0;
+  const expandBonus = state.upgrades?.includes('local_ampliado') ? 0.08 : 0;
+  const teleBonus = state.upgrades?.includes('tele_tienda') ? 0.10 : 0;
   const calBonus = state.ornaments?.includes('calendario') ? 0.02 : 0;
-  const share = Math.min(0.95, Math.max(0.08, 0.16 + unlockedRatio * 0.52 + salesScore * 0.24 + repBonus + paintBonus + calBonus));
+  const share = Math.min(
+    0.95,
+    Math.max(0.08, 0.16 + unlockedRatio * 0.52 + salesScore * 0.24 + repBonus + paintBonus + expandBonus + teleBonus + calBonus)
+  );
   const level = Math.max(1, Math.floor(1 + state.unlocked.length * 0.6 + state.despachados / 15));
   return { share, level };
 }

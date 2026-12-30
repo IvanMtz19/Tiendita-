@@ -200,6 +200,24 @@ export const UPGRADES = [
     cost: 260,
     benefit: 'Reduce -40% los robos y ladra para avisarte',
   },
+  {
+    id: 'local_ampliado',
+    name: 'Ampliar local',
+    cost: 350,
+    benefit: 'Duplica el fondo de la tienda y +8% clientela',
+  },
+  {
+    id: 'tele_tienda',
+    name: 'Tele en la tiendita',
+    cost: 420,
+    benefit: 'Entretiene clientes (+35% paciencia) y +10% clientela',
+  },
+  {
+    id: 'pasillo_gondolas',
+    name: 'Pasillo de góndolas',
+    cost: 480,
+    benefit: '+25% ganancia en abarrotes, pan y botanas',
+  },
 ];
 
 export const ORNAMENTS = [
