@@ -34,16 +34,37 @@ body {
 body.force-landscape {
   position: fixed;
   top: 0;
-  left: 100vw;
-  width: 100vh;
-  height: 100vw;
+  left: 100dvw;
+  width: 100dvh;
+  height: 100dvw;
   transform: rotate(90deg);
   transform-origin: top left;
+  overflow: hidden;
 }
 
-body.force-landscape .hud,
+body.force-landscape .hud {
+  position: absolute;
+  inset: 0;
+  padding-top: max(0.5rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(0.5rem, env(safe-area-inset-left, 0px));
+  padding-left: max(0.65rem, env(safe-area-inset-top, 0px));
+  padding-right: max(0.65rem, env(safe-area-inset-bottom, 0px));
+}
+
+body.force-landscape .stat-pill,
+body.force-landscape .icon-pill-btn {
+  padding: 0.22rem 0.42rem;
+  font-size: 0.72rem;
+}
+
+body.force-landscape .hud-icon {
+  width: 18px;
+  height: 18px;
+}
+
 body.force-landscape .shop-dialog {
-  max-height: 92vw;
+  max-height: 90dvw;
+  max-width: 90dvh;
 }
 
 #game-canvas {
