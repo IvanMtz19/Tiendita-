@@ -3,7 +3,7 @@ import './style.css';
 import { createTienditaScene } from './scene.js';
 import { createVecinoModel } from './models.js';
 import { PRODUCTS, SOBRINO_COST, SOBRINO_INTERVAL_SEC, UPGRADES, ORNAMENTS } from './data/prices.js';
-import { NEIGHBORS, pickDialogue } from './data/dialogues.js';
+import { NEIGHBORS, pickDialogueWithKey } from './data/dialogues.js';
 import { EVENTS } from './data/events.js';
 import { loadGameState, saveGameState, getShopGrowthInfo } from './state.js';
 import { mountMinigames } from './minigames.js';
@@ -885,7 +885,7 @@ function updateEventSystem(dt, gameDay) {
   }
 }
 
-function showSpeech(neighbor, text, showFiado = false, showThief = false) {
+function showSpeech(neighbor, text, showFiado = false, showThief = false, voiceKey = null) {
   if (getCameraMode() === 'street') return;
   vecinoNameEl.textContent = neighbor.name;
   vecinoRoleEl.textContent = `(${neighbor.personality})`;
@@ -893,19 +893,19 @@ function showSpeech(neighbor, text, showFiado = false, showThief = false) {
   speechBubble.classList.remove('hidden');
   fiadoActionsEl.classList.toggle('hidden', !showFiado);
   thiefActionsEl.classList.toggle('hidden', !showThief);
-  speakDialogue(text, neighbor.id);
+  speakDialogue(text, neighbor.id, voiceKey, gameState.groserias);
 }
 
 function chooseDialogue(neighbor, category, product) {
-  const text = pickDialogue(
+  const res = pickDialogueWithKey(
     neighbor,
     category,
     { productName: product.name, price: product.price },
     gameState.groserias,
     gameState.lastDialogues[neighbor.id]
   );
-  gameState.lastDialogues[neighbor.id] = text;
-  return text;
+  gameState.lastDialogues[neighbor.id] = res.text;
+  return res;
 }
 
 function getMemory(neighborId) {
@@ -1048,23 +1048,23 @@ function startNeighborOrder() {
     updateHUD();
 
     if (stock <= 0) {
-      const msg = chooseDialogue(neighbor, 'missingProduct', product);
-      showSpeech(neighbor, msg, false);
+      const d = chooseDialogue(neighbor, 'missingProduct', product);
+      showSpeech(neighbor, d.text, false, false, d.voiceKey);
       vecinoState = 'LEAVING';
       stateTimer = 1.8;
       return;
     }
 
-    const msg = chooseDialogue(neighbor, 'fiadoPayback', product);
-    showSpeech(neighbor, msg, false);
+    const d = chooseDialogue(neighbor, 'fiadoPayback', product);
+    showSpeech(neighbor, d.text, false, false, d.voiceKey);
     vecinoState = 'ORDERING';
     sobrinoTimer = SOBRINO_INTERVAL_SEC;
     return;
   }
 
   if (stock <= 0) {
-    const msg = chooseDialogue(neighbor, 'missingProduct', product);
-    showSpeech(neighbor, msg, false);
+    const d = chooseDialogue(neighbor, 'missingProduct', product);
+    showSpeech(neighbor, d.text, false, false, d.voiceKey);
     vecinoState = 'LEAVING';
     stateTimer = 1.9;
     hintTextEl.textContent = `¡Se acabó ${product.name}! Abre "Surtir y mejoras" para resurtir.`;
@@ -1075,8 +1075,8 @@ function startNeighborOrder() {
   const fiadoMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.fiadoMultiplier : 1.0;
   if (Math.random() < neighbor.fiadoChance * fiadoMult) {
     activeVecino.isFiado = true;
-    const msg = chooseDialogue(neighbor, 'fiadoAsk', product);
-    showSpeech(neighbor, msg, true);
+    const d = chooseDialogue(neighbor, 'fiadoAsk', product);
+    showSpeech(neighbor, d.text, true, false, d.voiceKey);
     vecinoState = 'FIADO_WAIT';
     hintTextEl.textContent = `${neighbor.name} pide fiado (${product.name}). ¿Aceptas o rechazas?`;
     return;
@@ -1089,8 +1089,8 @@ function startNeighborOrder() {
   } else if (mem.served >= 3 && Math.random() < 0.4) {
     category = 'rememberGood';
   }
-  const msg = chooseDialogue(neighbor, category, product);
-  showSpeech(neighbor, msg, false);
+  const d = chooseDialogue(neighbor, category, product);
+  showSpeech(neighbor, d.text, false, false, d.voiceKey);
   vecinoState = 'ORDERING';
   sobrinoTimer = SOBRINO_INTERVAL_SEC;
   hintTextEl.textContent = `Pide ${product.name} ($${product.price}) • Tócalo en el mostrador`;
@@ -1101,16 +1101,16 @@ function dispatchProduct(productId, bySobrino = false) {
   if (activeVecino.product.id !== productId) {
     activeVecino.patience = Math.max(0, activeVecino.patience - 0.28);
     playBuzzSound();
-    const wrongMsg = chooseDialogue(activeVecino.neighbor, 'wrongProduct', activeVecino.product);
-    showSpeech(activeVecino.neighbor, wrongMsg, false);
+    const d = chooseDialogue(activeVecino.neighbor, 'wrongProduct', activeVecino.product);
+    showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
     hintTextEl.textContent = `¡Ese no es! Pidió ${activeVecino.product.name} (-paciencia).`;
     return;
   }
 
   const prod = activeVecino.product;
   if ((gameState.stock[prod.id] || 0) <= 0) {
-    const msg = chooseDialogue(activeVecino.neighbor, 'missingProduct', prod);
-    showSpeech(activeVecino.neighbor, msg, false);
+    const d = chooseDialogue(activeVecino.neighbor, 'missingProduct', prod);
+    showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
     vecinoState = 'LEAVING';
     stateTimer = 1.5;
     return;
@@ -1151,8 +1151,8 @@ function dispatchProduct(productId, bySobrino = false) {
   }
 
   const thanksCat = isLiked && Math.random() < 0.6 ? 'favoriteProduct' : 'thanks';
-  const thanksMsg = chooseDialogue(activeVecino.neighbor, thanksCat, prod);
-  showSpeech(activeVecino.neighbor, thanksMsg, false);
+  const thanksD = chooseDialogue(activeVecino.neighbor, thanksCat, prod);
+  showSpeech(activeVecino.neighbor, thanksD.text, false, false, thanksD.voiceKey);
   vecinoState = 'LEAVING';
   stateTimer = 0.85;
   hintTextEl.textContent = tip > 0 ? '¡Atendido rápido! +Propina y +Reputación.' : '¡Despachado! Esperando al siguiente vecino...';
@@ -1203,8 +1203,8 @@ fiadoYesBtn.addEventListener('click', () => {
     saveGameState(gameState);
     updateHUD();
   }
-  const msg = chooseDialogue(neighbor, 'fiadoAccepted', product);
-  showSpeech(neighbor, msg, false);
+  const d = chooseDialogue(neighbor, 'fiadoAccepted', product);
+  showSpeech(neighbor, d.text, false, false, d.voiceKey);
   vecinoState = 'LEAVING';
   stateTimer = 1.1;
 });
@@ -1235,8 +1235,8 @@ fiadoNoBtn.addEventListener('click', () => {
   if (activeVecino.mesh.userData.patience) {
     activeVecino.mesh.userData.patience.group.visible = false;
   }
-  const msg = chooseDialogue(neighbor, 'fiadoRejected', product);
-  showSpeech(neighbor, msg, false);
+  const d = chooseDialogue(neighbor, 'fiadoRejected', product);
+  showSpeech(neighbor, d.text, false, false, d.voiceKey);
   vecinoState = 'LEAVING';
   stateTimer = 1.2;
 });
@@ -1581,8 +1581,8 @@ function updateVecino(dt, elapsed) {
       saveGameState(gameState);
       updateHUD();
       playBuzzSound();
-      const leaveMsg = chooseDialogue(activeVecino.neighbor, 'angryLeave', activeVecino.product);
-      showSpeech(activeVecino.neighbor, leaveMsg, false);
+      const leaveD = chooseDialogue(activeVecino.neighbor, 'angryLeave', activeVecino.product);
+      showSpeech(activeVecino.neighbor, leaveD.text, false, false, leaveD.voiceKey);
       hintTextEl.textContent = `¡${activeVecino.neighbor.name} se fue enojado! Bajó tu reputación.`;
       vecinoState = 'LEAVING';
       stateTimer = 1.0;
@@ -1592,14 +1592,14 @@ function updateVecino(dt, elapsed) {
     if (activeVecino.patience < 0.25 && activeVecino.mood !== 'angry') {
       setVecinoMood(activeVecino, 'angry');
       if (vecinoState === 'ORDERING') {
-        const msg = chooseDialogue(activeVecino.neighbor, 'angry', activeVecino.product);
-        showSpeech(activeVecino.neighbor, msg, false);
+        const d = chooseDialogue(activeVecino.neighbor, 'angry', activeVecino.product);
+        showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
       }
     } else if (activeVecino.patience < 0.6 && activeVecino.patience >= 0.25 && activeVecino.mood === 'calm') {
       setVecinoMood(activeVecino, 'impatient');
       if (vecinoState === 'ORDERING') {
-        const msg = chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
-        showSpeech(activeVecino.neighbor, msg, false);
+        const d = chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
+        showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
       }
     }
 

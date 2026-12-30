@@ -600,17 +600,26 @@ export const MOOD_DIALOGUES = {
   ],
 };
 
-export function pickDialogue(neighbor, category, context, groseriasEnabled, lastUsedText) {
+const FEMALE_NPCS = new Set(['chismosa', 'enfermera', 'estudiante']);
+
+export function pickDialogueWithKey(neighbor, category, context, groseriasEnabled, lastUsedText) {
+  const fromChar = Boolean(neighbor.dialogues[category]);
   const pool = neighbor.dialogues[category] || MOOD_DIALOGUES[category] || neighbor.dialogues.normal;
-  const formatted = pool.map((entry) => {
+  const formatted = pool.map((entry, idx) => {
     const raw = groseriasEnabled ? entry.spicy : entry.clean;
-    return raw
+    const text = raw
       .replaceAll('{prod}', context.productName || '')
       .replaceAll('{price}', `$${context.price ?? ''}`);
+    const prefix = fromChar ? neighbor.id : (FEMALE_NPCS.has(neighbor.id) ? 'female' : 'male');
+    const usedCat = fromChar ? category : (MOOD_DIALOGUES[category] ? category : 'normal');
+    return { text, voiceKey: `${prefix}_${usedCat}_${idx}` };
   });
 
-  if (formatted.length <= 1) return formatted[0] || '';
-  const candidates = formatted.filter((txt) => txt !== lastUsedText);
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)] || formatted[0];
-  return chosen;
+  if (formatted.length <= 1) return formatted[0] || { text: '', voiceKey: null };
+  const candidates = formatted.filter((item) => item.text !== lastUsedText);
+  return candidates[Math.floor(Math.random() * candidates.length)] || formatted[0];
+}
+
+export function pickDialogue(neighbor, category, context, groseriasEnabled, lastUsedText) {
+  return pickDialogueWithKey(neighbor, category, context, groseriasEnabled, lastUsedText).text;
 }

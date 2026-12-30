@@ -6,6 +6,7 @@ let musicStep = 0;
 let musicEnabled = true;
 let voiceMode = 'system'; // 'system' | 'retro' | 'off'
 let retroVoiceTimer = null;
+let voiceAudio = typeof Audio !== 'undefined' ? new Audio() : null;
 
 function getCtx() {
   if (!audioCtx) {
@@ -143,6 +144,9 @@ export function setVoiceMode(mode) {
     clearInterval(retroVoiceTimer);
     retroVoiceTimer = null;
   }
+  if (voiceAudio && mode !== 'system') {
+    voiceAudio.pause();
+  }
   if (mode !== 'system' && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
@@ -170,12 +174,7 @@ function speakRetro(text, neighborId) {
   }, 75);
 }
 
-export function speakDialogue(text, neighborId = 'fiador') {
-  if (voiceMode === 'off' || !text) return;
-  if (voiceMode === 'retro') {
-    speakRetro(text, neighborId);
-    return;
-  }
+function speakSystemFallback(text, neighborId) {
   if (!window.speechSynthesis) return;
   try {
     window.speechSynthesis.cancel();
@@ -194,4 +193,30 @@ export function speakDialogue(text, neighborId = 'fiador') {
   } catch {
     // Speech synthesis optional
   }
+}
+
+export function speakDialogue(text, neighborId = 'fiador', voiceKey = null, useClip = true) {
+  if (voiceMode === 'off' || !text) return;
+  if (voiceMode === 'retro') {
+    speakRetro(text, neighborId);
+    return;
+  }
+
+  if (voiceAudio && voiceKey && useClip) {
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      voiceAudio.pause();
+      voiceAudio.src = `/voices/${voiceKey}.mp3`;
+      voiceAudio.volume = 0.9;
+      const p = voiceAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => speakSystemFallback(text, neighborId));
+      }
+      return;
+    } catch {
+      // Fallback to speechSynthesis
+    }
+  }
+
+  speakSystemFallback(text, neighborId);
 }
