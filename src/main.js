@@ -1,0 +1,1657 @@
+import * as THREE from 'three';
+import './style.css';
+import { createTienditaScene } from './scene.js';
+import { createVecinoModel } from './models.js';
+import { PRODUCTS, SOBRINO_COST, SOBRINO_INTERVAL_SEC, UPGRADES, ORNAMENTS } from './data/prices.js';
+import { NEIGHBORS, pickDialogue } from './data/dialogues.js';
+import { EVENTS } from './data/events.js';
+import { loadGameState, saveGameState, getShopGrowthInfo } from './state.js';
+import { mountMinigames } from './minigames.js';
+
+const canvas = document.getElementById('game-canvas');
+const crosshairEl = document.getElementById('crosshair');
+const pesosDisplay = document.getElementById('pesos-display');
+const shareDisplay = document.getElementById('share-display');
+const repDisplay = document.getElementById('rep-display');
+const timePhaseDisplay = document.getElementById('time-phase-display');
+const brightnessBtn = document.getElementById('brightness-btn');
+const brightnessBar = document.getElementById('brightness-bar');
+const brightnessRange = document.getElementById('brightness-range');
+const brightnessVal = document.getElementById('brightness-val');
+const storePromptEl = document.getElementById('store-prompt');
+const enterStoreBtn = document.getElementById('enter-store-btn');
+const talkClerkBtn = document.getElementById('talk-clerk-btn');
+const buySupplierBtn = document.getElementById('buy-supplier-btn');
+const heistBodegaBtn = document.getElementById('heist-bodega-btn');
+const exitStoreBtn = document.getElementById('exit-store-btn');
+const deliveryBtn = document.getElementById('delivery-btn');
+const deliverHereBtn = document.getElementById('deliver-here-btn');
+const vendorBuyBtn = document.getElementById('vendor-buy-btn');
+const minigamesBtn = document.getElementById('minigames-btn');
+const minigameDialog = document.getElementById('minigame-dialog');
+const closeMgBtn = document.getElementById('close-mg-btn');
+const mgDialogTitle = document.getElementById('mg-dialog-title');
+const mgBody = document.getElementById('mg-body');
+const eventBanner = document.getElementById('event-banner');
+const eventTitleEl = document.getElementById('event-title');
+const eventDescEl = document.getElementById('event-desc');
+const eventActionBtn = document.getElementById('event-action-btn');
+const speechBubble = document.getElementById('speech-bubble');
+const vecinoNameEl = document.getElementById('vecino-name');
+const vecinoRoleEl = document.getElementById('vecino-role');
+const vecinoTextEl = document.getElementById('vecino-text');
+const fiadoActionsEl = document.getElementById('fiado-actions');
+const fiadoYesBtn = document.getElementById('fiado-yes-btn');
+const fiadoNoBtn = document.getElementById('fiado-no-btn');
+const thiefActionsEl = document.getElementById('thief-actions');
+const yellThiefBtn = document.getElementById('yell-thief-btn');
+const catchThiefBtn = document.getElementById('catch-thief-btn');
+const floatingGainEl = document.getElementById('floating-gain');
+const hintTextEl = document.getElementById('hint-text');
+
+const toggleModeBtn = document.getElementById('toggle-mode-btn');
+const shopOpenBtn = document.getElementById('shop-open-btn');
+const organizeBtn = document.getElementById('organize-btn');
+const organizeBar = document.getElementById('organize-bar');
+const orgSelectedLabel = document.getElementById('org-selected-label');
+const orgRotateBtn = document.getElementById('org-rotate-btn');
+const orgStoreBtn = document.getElementById('org-store-btn');
+const orgRestoreBtn = document.getElementById('org-restore-btn');
+const orgDoneBtn = document.getElementById('org-done-btn');
+const profanityBtn = document.getElementById('profanity-btn');
+const shopPanelBtn = document.getElementById('shop-panel-btn');
+const shopDialog = document.getElementById('shop-dialog');
+const closeShopBtn = document.getElementById('close-shop-btn');
+const sobrinoSection = document.getElementById('sobrino-section');
+const upgradesList = document.getElementById('upgrades-list');
+const ornamentsList = document.getElementById('ornaments-list');
+const productsList = document.getElementById('products-list');
+const streetDpad = document.getElementById('street-dpad');
+
+const gameState = loadGameState();
+
+const {
+  renderer,
+  scene,
+  exteriorRoot,
+  camera,
+  signMesh,
+  pinataGroup,
+  rogueDog,
+  colonia,
+  productMeshes,
+  syncUnlockedProducts,
+  syncUpgrades,
+  syncOrnaments,
+  defaultLayouts,
+  getArrangeableObjects,
+  isValidShopPlacement,
+  setSobrinoVisible,
+  setShopOpenVisual,
+  setCameraMode,
+  getCameraMode,
+  getNearbyStore,
+  getActiveStore,
+  getStreetPos,
+  movePlayer,
+  setLookDelta,
+  updateCamera,
+  updateAtmosphere,
+  setBrightness,
+} = createTienditaScene(canvas);
+
+function updateBrightnessUI() {
+  setBrightness(gameState.brightness);
+  brightnessRange.value = String(gameState.brightness);
+  brightnessVal.textContent = `${Math.round(gameState.brightness * 100)}%`;
+}
+
+brightnessBtn.addEventListener('click', () => {
+  brightnessBar.classList.toggle('hidden');
+});
+
+brightnessRange.addEventListener('input', () => {
+  gameState.brightness = Number(brightnessRange.value);
+  updateBrightnessUI();
+  saveGameState(gameState);
+});
+
+updateBrightnessUI();
+
+function updateHUD() {
+  pesosDisplay.textContent = `$${gameState.pesos}`;
+  const { share } = getShopGrowthInfo(gameState);
+  shareDisplay.textContent = `${Math.round(share * 100)}%`;
+  repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
+  profanityBtn.textContent = `Groserías: ${gameState.groserias ? 'SÍ' : 'NO'}`;
+  shopOpenBtn.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
+  shopOpenBtn.style.borderColor = gameState.shopOpen ? '#4be374' : '#e83b3b';
+  setShopOpenVisual(gameState.shopOpen);
+  syncUnlockedProducts(gameState.unlocked, gameState.stock, gameState.layout);
+  syncUpgrades(gameState.upgrades, gameState.layout);
+  syncOrnaments(gameState.ornaments, gameState.layout);
+  colonia.syncSecrets(gameState.secretsFound);
+  setSobrinoVisible(gameState.sobrinoHired);
+}
+updateHUD();
+
+// Retro Web Audio chimes
+let audioCtx = null;
+function playTone(freqs, duration = 0.22, type = 'square') {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    freqs.forEach(([freq, offset]) => {
+      osc.frequency.setValueAtTime(freq, now + offset);
+    });
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  } catch {
+    // Audio optional
+  }
+}
+
+function playCoinSound() {
+  playTone([[659.25, 0], [880, 0.05], [1318.5, 0.1]], 0.28, 'square');
+}
+
+// 3D Coin burst animation on sale
+const activeCoins = [];
+const coinGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.015, 6);
+const coinMat = new THREE.MeshBasicMaterial({ color: 0xffd859 });
+
+function spawnCoinBurst(origin) {
+  for (let i = 0; i < 4; i++) {
+    const coin = new THREE.Mesh(coinGeo, coinMat);
+    coin.position.copy(origin);
+    coin.position.y += 0.12;
+    coin.rotation.x = Math.PI / 2;
+    exteriorRoot.add(coin);
+    activeCoins.push({
+      mesh: coin,
+      vx: (Math.random() - 0.5) * 0.9,
+      vy: 1.4 + Math.random() * 0.7,
+      vz: (Math.random() - 0.5) * 0.6,
+      life: 0.65,
+    });
+  }
+}
+
+function updateCoins(dt) {
+  for (let i = activeCoins.length - 1; i >= 0; i--) {
+    const c = activeCoins[i];
+    c.life -= dt;
+    c.vy -= 4.2 * dt;
+    c.mesh.position.x += c.vx * dt;
+    c.mesh.position.y += c.vy * dt;
+    c.mesh.position.z += c.vz * dt;
+    c.mesh.rotation.z += 10 * dt;
+    if (c.life <= 0) {
+      exteriorRoot.remove(c.mesh);
+      activeCoins.splice(i, 1);
+    }
+  }
+}
+
+function playBuzzSound() {
+  playTone([[196, 0], [146.83, 0.09]], 0.24, 'sawtooth');
+}
+
+function triggerFloatingGain(text, color = '#69f09c') {
+  floatingGainEl.textContent = text;
+  floatingGainEl.style.color = color;
+  floatingGainEl.classList.remove('animate', 'hidden');
+  void floatingGainEl.offsetWidth;
+  floatingGainEl.classList.add('animate');
+}
+
+// Shop Dialog (Surtido y mejoras)
+function renderShopDialog() {
+  if (gameState.sobrinoHired) {
+    sobrinoSection.innerHTML = `
+      <div class="product-info">
+        <span class="product-title">El Sobrino (Contratado)</span>
+        <span class="product-meta">Despacha automáticamente cada ${SOBRINO_INTERVAL_SEC}s cuando hay inventario.</span>
+      </div>
+    `;
+  } else {
+    const canHire = gameState.pesos >= SOBRINO_COST;
+    sobrinoSection.innerHTML = `
+      <div class="product-info">
+        <span class="product-title">Contratar al Sobrino</span>
+        <span class="product-meta">Despacha solo a los vecinos ($${SOBRINO_COST})</span>
+      </div>
+      <button type="button" id="hire-sobrino-btn" class="retro-btn" ${canHire ? '' : 'disabled'}>
+        Contratar $${SOBRINO_COST}
+      </button>
+    `;
+    const hireBtn = document.getElementById('hire-sobrino-btn');
+    if (hireBtn) {
+      hireBtn.addEventListener('click', () => {
+        if (gameState.pesos < SOBRINO_COST || gameState.sobrinoHired) return;
+        gameState.pesos -= SOBRINO_COST;
+        gameState.sobrinoHired = true;
+        saveGameState(gameState);
+        updateHUD();
+        renderShopDialog();
+      });
+    }
+  }
+
+  // Render Upgrades
+  upgradesList.innerHTML = '';
+  UPGRADES.forEach((upg) => {
+    const owned = gameState.upgrades.includes(upg.id);
+    const row = document.createElement('div');
+    row.className = 'product-row';
+
+    const info = document.createElement('div');
+    info.className = 'product-info';
+    info.innerHTML = `
+      <span class="product-title">${upg.name}${owned ? ' (Instalado)' : ''}</span>
+      <span class="product-meta">${upg.benefit}</span>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'retro-btn';
+    btn.textContent = owned ? 'Listo' : `Comprar $${upg.cost}`;
+    btn.disabled = owned || gameState.pesos < upg.cost;
+    btn.addEventListener('click', () => {
+      if (owned || gameState.pesos < upg.cost) return;
+      gameState.pesos -= upg.cost;
+      gameState.upgrades.push(upg.id);
+      if (upg.id === 'altar_pro') {
+        gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 5);
+      }
+      saveGameState(gameState);
+      updateHUD();
+      renderShopDialog();
+      playCoinSound();
+    });
+
+    row.append(info, btn);
+    upgradesList.appendChild(row);
+  });
+
+  // Render Ornaments Catalog
+  ornamentsList.innerHTML = '';
+  ORNAMENTS.forEach((orn) => {
+    const owned = gameState.ornaments.includes(orn.id);
+    const row = document.createElement('div');
+    row.className = 'product-row';
+
+    const info = document.createElement('div');
+    info.className = 'product-info';
+    info.innerHTML = `
+      <span class="product-title">${orn.name}${owned ? ' (Colocado)' : ''}</span>
+      <span class="product-meta">${orn.benefit}</span>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'retro-btn';
+    btn.textContent = owned ? 'Listo' : `Comprar $${orn.cost}`;
+    btn.disabled = owned || gameState.pesos < orn.cost;
+    btn.addEventListener('click', () => {
+      if (owned || gameState.pesos < orn.cost) return;
+      gameState.pesos -= orn.cost;
+      gameState.ornaments.push(orn.id);
+      if (orn.id === 'posters') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 3);
+      if (orn.id === 'planta_interior') gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
+      saveGameState(gameState);
+      updateHUD();
+      renderShopDialog();
+      playCoinSound();
+    });
+
+    row.append(info, btn);
+    ornamentsList.appendChild(row);
+  });
+
+  const extraBatch = gameState.upgrades.includes('estantes') ? 4 : 0;
+
+  productsList.innerHTML = '';
+  PRODUCTS.forEach((prod) => {
+    const row = document.createElement('div');
+    row.className = 'product-row';
+    const isUnlocked = gameState.unlocked.includes(prod.id);
+    const stock = gameState.stock[prod.id] ?? 0;
+    const batchCost = prod.cost * prod.batchSize;
+    const batchQty = prod.batchSize + extraBatch;
+
+    const info = document.createElement('div');
+    info.className = 'product-info';
+    info.innerHTML = `
+      <span class="product-title">${prod.name} ($${prod.price} c/u)</span>
+      <span class="product-meta">${
+        isUnlocked
+          ? `Inventario: ${stock} | Surtir ${batchQty}: $${batchCost}`
+          : `Bloqueado • Desbloquear incluye ${prod.initialStock} pzas`
+      }</span>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'retro-btn';
+
+    if (isUnlocked) {
+      btn.textContent = `Surtir $${batchCost}`;
+      btn.disabled = gameState.pesos < batchCost;
+      btn.addEventListener('click', () => {
+        if (gameState.pesos < batchCost) return;
+        gameState.pesos -= batchCost;
+        gameState.stock[prod.id] = (gameState.stock[prod.id] || 0) + batchQty;
+        saveGameState(gameState);
+        updateHUD();
+        renderShopDialog();
+      });
+    } else {
+      btn.textContent = `Desbloquear $${prod.unlockCost}`;
+      btn.disabled = gameState.pesos < prod.unlockCost;
+      btn.addEventListener('click', () => {
+        if (gameState.pesos < prod.unlockCost) return;
+        gameState.pesos -= prod.unlockCost;
+        gameState.unlocked.push(prod.id);
+        gameState.stock[prod.id] = prod.initialStock;
+        saveGameState(gameState);
+        updateHUD();
+        renderShopDialog();
+      });
+    }
+
+    row.append(info, btn);
+    productsList.appendChild(row);
+  });
+}
+
+shopPanelBtn.addEventListener('click', () => {
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  renderShopDialog();
+  shopDialog.showModal();
+});
+
+closeShopBtn.addEventListener('click', () => {
+  shopDialog.close();
+});
+
+const minigames = mountMinigames({
+  dialogEl: minigameDialog,
+  titleEl: mgDialogTitle,
+  bodyEl: mgBody,
+  playSuccess: playCoinSound,
+  playFail: playBuzzSound,
+  onReward: ({ pesos = 0, rep = 0, stockBonus = 0, label }) => {
+    gameState.pesos += pesos;
+    gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + rep);
+    if (stockBonus > 0) {
+      const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+      gameState.stock[pid] = (gameState.stock[pid] || 0) + stockBonus;
+    }
+    saveGameState(gameState);
+    updateHUD();
+    if (label) hintTextEl.textContent = label;
+  },
+  onPenalty: ({ fine = 0, repLoss = 0, label }) => {
+    gameState.pesos = Math.max(0, gameState.pesos - fine);
+    gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - repLoss);
+    saveGameState(gameState);
+    updateHUD();
+    if (label) hintTextEl.textContent = label;
+  },
+});
+
+minigamesBtn.addEventListener('click', () => {
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  minigames.openMenu();
+});
+
+closeMgBtn.addEventListener('click', () => {
+  minigames.close();
+});
+
+heistBodegaBtn.addEventListener('click', () => {
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  minigames.start('robo');
+});
+
+// Organize Mode (mover, girar, guardar estantes, refri y productos sin tapar puerta ni ventanilla)
+let organizeMode = false;
+let selectedArrangeId = null;
+
+function setOrganizeMode(active) {
+  organizeMode = active;
+  organizeBar.classList.toggle('hidden', !active);
+  organizeBtn.style.borderColor = active ? '#4be374' : '';
+  if (!active) {
+    selectedArrangeId = null;
+    orgSelectedLabel.textContent = 'Toca un mueble o producto';
+  } else {
+    if (getCameraMode() !== 'counter') {
+      setCameraMode('counter');
+      toggleModeBtn.textContent = 'Salir a la calle';
+      streetDpad.classList.add('hidden');
+    }
+    orgSelectedLabel.textContent = 'Toca un producto, refri o estante para moverlo';
+  }
+}
+
+organizeBtn.addEventListener('click', () => setOrganizeMode(!organizeMode));
+orgDoneBtn.addEventListener('click', () => setOrganizeMode(false));
+
+function getLayoutEntry(id) {
+  if (!gameState.layout[id]) {
+    const def = defaultLayouts[id] || { x: 0, y: 0.97, z: 0.35, ry: 0 };
+    gameState.layout[id] = { ...def, stored: false };
+  }
+  return gameState.layout[id];
+}
+
+organizeBar.querySelectorAll('[data-org-move]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!selectedArrangeId) return;
+    const entry = getLayoutEntry(selectedArrangeId);
+    const step = 0.14;
+    let nx = entry.x;
+    let nz = entry.z;
+    const dir = btn.dataset.orgMove;
+    if (dir === 'left') nx -= step;
+    if (dir === 'right') nx += step;
+    if (dir === 'up') nz -= step;
+    if (dir === 'down') nz += step;
+
+    const check = isValidShopPlacement(selectedArrangeId, nx, nz);
+    if (!check.ok) {
+      playBuzzSound();
+      hintTextEl.textContent = check.reason;
+      return;
+    }
+    entry.x = Number(nx.toFixed(2));
+    entry.z = Number(nz.toFixed(2));
+    saveGameState(gameState);
+    updateHUD();
+  });
+});
+
+orgRotateBtn.addEventListener('click', () => {
+  if (!selectedArrangeId) return;
+  const entry = getLayoutEntry(selectedArrangeId);
+  entry.ry = (entry.ry || 0) + Math.PI / 4;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+orgStoreBtn.addEventListener('click', () => {
+  if (!selectedArrangeId) return;
+  const entry = getLayoutEntry(selectedArrangeId);
+  entry.stored = true;
+  saveGameState(gameState);
+  updateHUD();
+  hintTextEl.textContent = `${selectedArrangeId} guardado. Usa "Sacar todos" para volverlo a poner.`;
+  selectedArrangeId = null;
+  orgSelectedLabel.textContent = 'Guardado • Toca otro objeto';
+});
+
+orgRestoreBtn.addEventListener('click', () => {
+  Object.values(gameState.layout).forEach((entry) => {
+    if (entry) entry.stored = false;
+  });
+  saveGameState(gameState);
+  updateHUD();
+  hintTextEl.textContent = 'Todos los objetos guardados volvieron a su lugar.';
+});
+
+function toggleShopOpen() {
+  gameState.shopOpen = !gameState.shopOpen;
+  saveGameState(gameState);
+  updateHUD();
+  updateHintForMode();
+  if (!gameState.shopOpen) {
+    hintTextEl.textContent = 'Tienda CERRADA • Puedes surtir, decorar y explorar sin perder clientes.';
+    if (activeVecino && vecinoState !== 'LEAVING') {
+      speechBubble.classList.add('hidden');
+      fiadoActionsEl.classList.add('hidden');
+      if (activeVecino.mesh.userData.patience) activeVecino.mesh.userData.patience.group.visible = false;
+      vecinoState = 'LEAVING';
+      stateTimer = 0.2;
+    }
+  } else {
+    hintTextEl.textContent = 'Tienda ABIERTA • Esperando vecinos en la ventanilla.';
+  }
+}
+
+shopOpenBtn.addEventListener('click', toggleShopOpen);
+
+profanityBtn.addEventListener('click', () => {
+  gameState.groserias = !gameState.groserias;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+function updateHintForMode() {
+  const mode = getCameraMode();
+  const locked = document.pointerLockElement === canvas;
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+
+  if (mode === 'counter') {
+    if (isTouch) {
+      hintTextEl.textContent = 'Arrastra para mirar • Toca el producto que piden en el mostrador';
+    } else {
+      hintTextEl.textContent = 'Arrastra para mirar • Clic directo en el producto o letrero para interactuar';
+    }
+  } else if (mode === 'street') {
+    hintTextEl.textContent = isTouch
+      ? 'Cruceta para caminar • Arrastra para mirar • Acércate a las tiendas'
+      : locked
+        ? 'WASD para caminar • Mueve el ratón para mirar • Esc para liberar'
+        : 'Clic para capturar ratón • WASD para caminar • Acércate a las tiendas';
+  } else {
+    hintTextEl.textContent = isTouch
+      ? 'Cruceta para caminar • Arrastra para mirar'
+      : 'WASD para caminar • Mueve el ratón para mirar • Esc para liberar';
+  }
+}
+
+toggleModeBtn.addEventListener('click', () => {
+  const mode = getCameraMode();
+  const next = mode === 'counter' ? 'street' : 'counter';
+  if (next === 'counter' && document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  setCameraMode(next);
+  speechBubble.classList.add('hidden');
+  if (next === 'street') {
+    toggleModeBtn.textContent = 'Ir al mostrador';
+    streetDpad.classList.remove('hidden');
+  } else {
+    toggleModeBtn.textContent = 'Salir a la calle';
+    streetDpad.classList.add('hidden');
+    storePromptEl.classList.add('hidden');
+  }
+  updateHintForMode();
+});
+
+enterStoreBtn.addEventListener('click', () => {
+  const store = getNearbyStore();
+  if (!store) return;
+  setCameraMode('interior', store.id);
+  streetDpad.classList.remove('hidden');
+  toggleModeBtn.textContent = 'Ir al mostrador';
+  hintTextEl.textContent = `Dentro de ${store.name} • Habla con el encargado o compra a su proveedor`;
+});
+
+talkClerkBtn.addEventListener('click', () => {
+  const store = getActiveStore();
+  if (!store) return;
+  vecinoNameEl.textContent = store.clerkName;
+  vecinoRoleEl.textContent = `(${store.name})`;
+  vecinoTextEl.textContent = store.clerkLine;
+  speechBubble.classList.remove('hidden');
+  fiadoActionsEl.classList.add('hidden');
+});
+
+buySupplierBtn.addEventListener('click', () => {
+  const store = getActiveStore();
+  if (!store || gameState.pesos < store.offerCost) return;
+  gameState.pesos -= store.offerCost;
+  if (!gameState.unlocked.includes(store.offerProductId)) {
+    gameState.unlocked.push(store.offerProductId);
+  }
+  gameState.stock[store.offerProductId] = (gameState.stock[store.offerProductId] || 0) + store.offerQty;
+  saveGameState(gameState);
+  updateHUD();
+  playCoinSound();
+  triggerFloatingGain(`+${store.offerQty} pzas`, '#ffd859');
+});
+
+exitStoreBtn.addEventListener('click', () => {
+  setCameraMode('street');
+  speechBubble.classList.add('hidden');
+  hintTextEl.textContent = 'WASD / Flechas o cruceta para caminar • Acércate a las tiendas para entrar';
+});
+
+// Neighbor & Order State Machine
+let activeVecino = null;
+let vecinoState = 'SPAWNING'; // SPAWNING | ARRIVING | ORDERING | FIADO_WAIT | LEAVING
+let stateTimer = 0.4;
+let sobrinoTimer = 0;
+let bounceProductId = null;
+let bounceTimer = 0;
+let lastNeighborId = null;
+
+// Encargos a domicilio (Deliveries), Vendedores ambulantes, Secretos & Eventos al azar
+const DELIVERY_SPOTS = [
+  { label: 'Casa Rosa (Izquierda)', x: -5.4, z: -1.2, reward: 28 },
+  { label: 'Casa Turquesa (Derecha)', x: 5.4, z: -1.2, reward: 28 },
+  { label: 'Iglesia del Barrio', x: -17.5, z: -3.5, reward: 42 },
+  { label: 'Mercado Municipal', x: 17.5, z: -3.5, reward: 42 },
+  { label: 'Puesto de Tacos', x: -5.8, z: -1.5, reward: 30 },
+];
+
+let activeDelivery = null;
+deliveryBtn.addEventListener('click', () => {
+  if (activeDelivery) {
+    hintTextEl.textContent = `Encargo pendiente: lleva el pedido a ${activeDelivery.label} (+$${activeDelivery.reward}).`;
+    return;
+  }
+  const spot = DELIVERY_SPOTS[Math.floor(Math.random() * DELIVERY_SPOTS.length)];
+  activeDelivery = { ...spot };
+  deliveryBtn.textContent = 'Encargo activo';
+  deliveryBtn.style.borderColor = '#4be374';
+  hintTextEl.textContent = `¡Nuevo encargo! Sal a la calle y llévalo a ${spot.label} (+$${spot.reward}).`;
+});
+
+deliverHereBtn.addEventListener('click', () => {
+  if (!activeDelivery) return;
+  gameState.pesos += activeDelivery.reward;
+  gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 3);
+  saveGameState(gameState);
+  updateHUD();
+  playCoinSound();
+  triggerFloatingGain(`+$${activeDelivery.reward} (Encargo)`);
+  hintTextEl.textContent = `¡Encargo entregado en ${activeDelivery.label}! +$${activeDelivery.reward} y +3% Rep.`;
+  activeDelivery = null;
+  deliveryBtn.textContent = 'Encargo';
+  deliveryBtn.style.borderColor = '';
+});
+
+vendorBuyBtn.addEventListener('click', () => {
+  if (gameState.pesos < 20) return;
+  gameState.pesos -= 20;
+  const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+  gameState.stock[pid] = (gameState.stock[pid] || 0) + 5;
+  saveGameState(gameState);
+  updateHUD();
+  playCoinSound();
+  triggerFloatingGain('+5 pzas ambulante', '#ffd859');
+});
+
+let randomMicroTimer = 35;
+function updateRandomBarrioEvents(dt) {
+  randomMicroTimer -= dt;
+  if (randomMicroTimer > 0) return;
+  randomMicroTimer = 38 + Math.random() * 22;
+
+  const roll = Math.random();
+  if (roll < 0.35) {
+    gameState.pesos += 12;
+    saveGameState(gameState);
+    updateHUD();
+    playCoinSound();
+    triggerFloatingGain('+$12 hallazgo', '#ffd859');
+    hintTextEl.textContent = '¡Evento al azar! Encontraste $12 tirados junto al mostrador.';
+  } else if (roll < 0.7) {
+    const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+    gameState.stock[pid] = (gameState.stock[pid] || 0) + 3;
+    saveGameState(gameState);
+    updateHUD();
+    hintTextEl.textContent = '¡Evento al azar! Pasó el repartidor y te regaló +3 pzas de muestra.';
+  } else {
+    gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 2);
+    saveGameState(gameState);
+    updateHUD();
+    hintTextEl.textContent = '¡Evento al azar! Un vecino recomendó tu tiendita (+2% Rep).';
+  }
+}
+
+// Pending fiado debts: { [neighborId]: number }
+const pendingPaybacks = {};
+
+// Occasional Events Scheduler: max 1 per game day, some days none, never repeating last event
+let eventPhase = 'IDLE'; // 'IDLE' | 'WARNING' | 'ACTIVE'
+let eventTimer = 18;
+let currentEvent = null;
+let lastEventId = null;
+let lastEventDay = 0;
+let eventActionDone = false;
+let pinataHits = 0;
+let rogueDogCaught = false;
+
+function pickNextOccasionalEvent() {
+  const pool = EVENTS.filter((e) => e.id !== lastEventId);
+  return pool[Math.floor(Math.random() * pool.length)] || EVENTS[0];
+}
+
+function startEventEffects(ev) {
+  eventActionDone = false;
+  pinataHits = 0;
+  rogueDogCaught = false;
+  eventActionBtn.classList.add('hidden');
+
+  if (ev.id === 'posada') {
+    eventActionBtn.classList.remove('hidden');
+    eventActionBtn.textContent = '¡Pegarle a la piñata! (0/5)';
+  } else if (ev.id === 'inspeccion') {
+    eventActionBtn.classList.remove('hidden');
+    eventActionBtn.textContent = '¡Ordenar tienda ahora!';
+  } else if (ev.id === 'perro_suelto') {
+    const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+    if ((gameState.stock[pid] || 0) > 0) {
+      gameState.stock[pid] -= 1;
+      saveGameState(gameState);
+      updateHUD();
+    }
+  }
+}
+
+eventActionBtn.addEventListener('click', () => {
+  if (eventPhase !== 'ACTIVE' || !currentEvent || eventActionDone) return;
+  if (currentEvent.id === 'posada') {
+    pinataHits += 1;
+    playCoinSound();
+    eventActionBtn.textContent = `¡Pegarle a la piñata! (${pinataHits}/5)`;
+    if (pinataHits >= 5) {
+      eventActionDone = true;
+      eventActionBtn.classList.add('hidden');
+      gameState.pesos += 25;
+      gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 3);
+      saveGameState(gameState);
+      updateHUD();
+      triggerFloatingGain('¡Piñata! +$25', '#ffd859');
+    }
+  } else if (currentEvent.id === 'inspeccion') {
+    if (document.pointerLockElement === canvas && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
+    eventActionDone = true;
+    eventActionBtn.classList.add('hidden');
+    minigames.start('acomodar');
+  }
+});
+
+function updateEventSystem(dt, gameDay) {
+  eventTimer -= dt;
+  if (eventPhase === 'IDLE') {
+    if (eventTimer <= 0) {
+      if (gameDay <= lastEventDay) {
+        eventTimer = 15;
+        return;
+      }
+      lastEventDay = gameDay;
+      // ~30% chance of no event on this game day
+      if (Math.random() < 0.3) {
+        eventTimer = 45;
+        return;
+      }
+      currentEvent = pickNextOccasionalEvent();
+      lastEventId = currentEvent.id;
+      eventPhase = 'WARNING';
+      eventTimer = 10;
+      eventActionBtn.classList.add('hidden');
+      eventBanner.classList.remove('hidden', 'is-active');
+      eventTitleEl.textContent = `AVISO: ${currentEvent.name.toUpperCase()}`;
+      eventDescEl.textContent = currentEvent.warningText;
+    }
+  } else if (eventPhase === 'WARNING') {
+    eventTitleEl.textContent = `AVISO (${Math.ceil(eventTimer)}s): ${currentEvent.name}`;
+    if (eventTimer <= 0) {
+      eventPhase = 'ACTIVE';
+      eventTimer = currentEvent.duration;
+      eventBanner.classList.add('is-active');
+      eventTitleEl.textContent = `EVENTO: ${currentEvent.name} (${Math.ceil(eventTimer)}s)`;
+      eventDescEl.textContent = currentEvent.activeText;
+      startEventEffects(currentEvent);
+    }
+  } else if (eventPhase === 'ACTIVE') {
+    eventTitleEl.textContent = `EVENTO: ${currentEvent.name} (${Math.ceil(eventTimer)}s)`;
+    if (eventTimer <= 0) {
+      if (currentEvent.id === 'inspeccion' && !eventActionDone) {
+        gameState.pesos = Math.max(0, gameState.pesos - 20);
+        gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 5);
+        saveGameState(gameState);
+        updateHUD();
+        playBuzzSound();
+        hintTextEl.textContent = '¡No ordenaste a tiempo! Multa de inspección -$20 y -5% Rep.';
+      }
+      eventPhase = 'IDLE';
+      currentEvent = null;
+      eventTimer = 35;
+      eventActionBtn.classList.add('hidden');
+      eventBanner.classList.add('hidden');
+      eventBanner.classList.remove('is-active');
+    }
+  }
+}
+
+function showSpeech(neighbor, text, showFiado = false, showThief = false) {
+  vecinoNameEl.textContent = neighbor.name;
+  vecinoRoleEl.textContent = `(${neighbor.personality})`;
+  vecinoTextEl.textContent = text;
+  speechBubble.classList.remove('hidden');
+  fiadoActionsEl.classList.toggle('hidden', !showFiado);
+  thiefActionsEl.classList.toggle('hidden', !showThief);
+}
+
+function chooseDialogue(neighbor, category, product) {
+  const text = pickDialogue(
+    neighbor,
+    category,
+    { productName: product.name, price: product.price },
+    gameState.groserias,
+    gameState.lastDialogues[neighbor.id]
+  );
+  gameState.lastDialogues[neighbor.id] = text;
+  return text;
+}
+
+function getMemory(neighborId) {
+  if (!gameState.npcMemory[neighborId]) {
+    gameState.npcMemory[neighborId] = { served: 0, refusedFiado: 0, banVisits: 0, trust: 0 };
+  }
+  return gameState.npcMemory[neighborId];
+}
+
+function spawnNextVecino() {
+  if (activeVecino) {
+    exteriorRoot.remove(activeVecino.mesh);
+  }
+
+  // Decrement ban counters for neighbors who stopped coming
+  Object.values(gameState.npcMemory).forEach((m) => {
+    if (m.banVisits > 0) m.banVisits -= 1;
+  });
+
+  const currentPhase = timePhaseDisplay.textContent || 'Día';
+  let pool = NEIGHBORS.filter((n) => n.id !== lastNeighborId && getMemory(n.id).banVisits <= 0);
+  if (pool.length === 0) pool = NEIGHBORS.filter((n) => n.id !== lastNeighborId);
+
+  // Prefer neighbors whose routine matches the current time of day
+  const routineMatches = pool.filter((n) => n.routine?.includes(currentPhase));
+  if (routineMatches.length > 0 && Math.random() < 0.75) {
+    pool = routineMatches;
+  }
+
+  const neighbor = pool[Math.floor(Math.random() * pool.length)] || NEIGHBORS[0];
+  lastNeighborId = neighbor.id;
+
+  // Pick a requested product from unlocked products, weighted by active event or neighbor's tastes
+  const unlockedProds = PRODUCTS.filter((p) => gameState.unlocked.includes(p.id));
+  let requestedProduct = unlockedProds[Math.floor(Math.random() * unlockedProds.length)] || PRODUCTS[0];
+  if (eventPhase === 'ACTIVE' && currentEvent && Math.random() < 0.78) {
+    const preferred = unlockedProds.filter((p) => currentEvent.preferredProducts.includes(p.id));
+    if (preferred.length > 0) {
+      requestedProduct = preferred[Math.floor(Math.random() * preferred.length)];
+    }
+  } else if (neighbor.likes && Math.random() < 0.55) {
+    const liked = unlockedProds.filter((p) => neighbor.likes.includes(p.id));
+    if (liked.length > 0) {
+      requestedProduct = liked[Math.floor(Math.random() * liked.length)];
+    }
+  }
+
+  const mesh = createVecinoModel(neighbor.variant);
+  mesh.position.set(3.4, 0.05, -1.15);
+  mesh.rotation.y = -Math.PI / 2;
+  exteriorRoot.add(mesh);
+
+  const baseRate = neighbor.id === 'godin' ? 1 / 14 : 1 / 18;
+  let patienceMult = gameState.upgrades.includes('luces') ? 0.75 : 1.0;
+  if (gameState.ornaments.includes('radio')) patienceMult *= 0.8;
+  if (gameState.ornaments.includes('focos_colores')) patienceMult *= 0.9;
+  const patienceRate = baseRate * patienceMult;
+
+  // Decide if this neighbor will attempt a stealth theft (reduced by mirrors, cameras, guard dog; higher during blackout)
+  let thiefChance = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon' ? 0.42 : 0.22;
+  if (gameState.upgrades.includes('espejos')) thiefChance *= 0.75;
+  if (gameState.upgrades.includes('camaras')) thiefChance *= 0.65;
+  if (gameState.upgrades.includes('perro_guardian')) thiefChance *= 0.6;
+  const isThief = (gameState.stock[requestedProduct.id] || 0) > 0 && Math.random() < thiefChance;
+
+  activeVecino = {
+    mesh,
+    neighbor,
+    product: requestedProduct,
+    walkTime: 0,
+    isFiado: false,
+    isThief,
+    sneakTimer: 4.5,
+    stolenQty: 0,
+    paybackAmount: pendingPaybacks[neighbor.id] || 0,
+    patience: 1.0,
+    patienceRate,
+    mood: 'calm',
+  };
+  vecinoState = 'ARRIVING';
+  speechBubble.classList.add('hidden');
+  fiadoActionsEl.classList.add('hidden');
+  thiefActionsEl.classList.add('hidden');
+}
+
+function setVecinoMood(v, mood) {
+  if (!v || v.mood === mood) return;
+  v.mood = mood;
+  const { head } = v.mesh.userData.parts;
+  const faceMats = v.mesh.userData.faceMats;
+  if (head && faceMats && faceMats[mood]) {
+    head.material[4] = faceMats[mood];
+  }
+}
+
+function updatePatienceVisual(v) {
+  const pat = v.mesh.userData.patience;
+  if (!pat) return;
+  const show = vecinoState === 'ORDERING' || vecinoState === 'FIADO_WAIT';
+  pat.group.visible = show;
+  if (!show) return;
+
+  const p = Math.max(0.02, v.patience);
+  pat.fill.scale.x = p;
+  pat.fill.position.x = -(1 - p) * 0.21;
+
+  if (v.patience >= 0.6) {
+    pat.mat.color.setHex(0x4be374);
+  } else if (v.patience >= 0.25) {
+    pat.mat.color.setHex(0xf5c542);
+  } else {
+    pat.mat.color.setHex(0xe83b3b);
+  }
+}
+
+function startNeighborOrder() {
+  const { neighbor, product, paybackAmount, isThief } = activeVecino;
+  const stock = gameState.stock[product.id] || 0;
+  const { level } = getShopGrowthInfo(gameState);
+
+  if (isThief && stock > 0) {
+    vecinoState = 'SNEAKING';
+    activeVecino.sneakTimer = 4.6;
+    const dogBark = gameState.upgrades.includes('perro_guardian') ? ' ¡GUAU! ¡El perro te avisa!' : '';
+    showSpeech(neighbor, '*mira a los lados y se agacha disimuladamente*', false, true);
+    hintTextEl.textContent = `¡Cuidado! Parece que quiere robar ${product.name}. ¡Grita (G) o atrápalos!${dogBark}`;
+    if (gameState.upgrades.includes('perro_guardian')) playBuzzSound();
+    return;
+  }
+
+  if (paybackAmount > 0) {
+    // Neighbor returns to pay double their fiado!
+    gameState.pesos += paybackAmount;
+    delete pendingPaybacks[neighbor.id];
+    gameState.fiadoTrusted[neighbor.id] = (gameState.fiadoTrusted[neighbor.id] || 0) + 1;
+    playCoinSound();
+    triggerFloatingGain(`+$${paybackAmount} (Fiado)`, '#ffd859');
+    saveGameState(gameState);
+    updateHUD();
+
+    if (stock <= 0) {
+      const msg = chooseDialogue(neighbor, 'missingProduct', product);
+      showSpeech(neighbor, msg, false);
+      vecinoState = 'LEAVING';
+      stateTimer = 1.8;
+      return;
+    }
+
+    const msg = chooseDialogue(neighbor, 'fiadoPayback', product);
+    showSpeech(neighbor, msg, false);
+    vecinoState = 'ORDERING';
+    sobrinoTimer = SOBRINO_INTERVAL_SEC;
+    return;
+  }
+
+  if (stock <= 0) {
+    const msg = chooseDialogue(neighbor, 'missingProduct', product);
+    showSpeech(neighbor, msg, false);
+    vecinoState = 'LEAVING';
+    stateTimer = 1.9;
+    hintTextEl.textContent = `¡Se acabó ${product.name}! Abre "Surtir y mejoras" para resurtir.`;
+    return;
+  }
+
+  // Decide if neighbor asks for fiado
+  const fiadoMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.fiadoMultiplier : 1.0;
+  if (Math.random() < neighbor.fiadoChance * fiadoMult) {
+    activeVecino.isFiado = true;
+    const msg = chooseDialogue(neighbor, 'fiadoAsk', product);
+    showSpeech(neighbor, msg, true);
+    vecinoState = 'FIADO_WAIT';
+    hintTextEl.textContent = `${neighbor.name} pide fiado (${product.name}). ¿Aceptas o rechazas?`;
+    return;
+  }
+
+  const mem = getMemory(neighbor.id);
+  let category = level >= 3 && Math.random() < 0.45 ? 'shopGrown' : 'normal';
+  if (mem.refusedFiado > 0 && neighbor.fiadoReaction !== 'understanding' && Math.random() < 0.5) {
+    category = 'rememberRefused';
+  } else if (mem.served >= 3 && Math.random() < 0.4) {
+    category = 'rememberGood';
+  }
+  const msg = chooseDialogue(neighbor, category, product);
+  showSpeech(neighbor, msg, false);
+  vecinoState = 'ORDERING';
+  sobrinoTimer = SOBRINO_INTERVAL_SEC;
+  hintTextEl.textContent = `Pide ${product.name} ($${product.price}) • Tócalo en el mostrador`;
+}
+
+function dispatchProduct(productId, bySobrino = false) {
+  if (vecinoState !== 'ORDERING' || !activeVecino) return;
+  if (activeVecino.product.id !== productId) {
+    activeVecino.patience = Math.max(0, activeVecino.patience - 0.28);
+    playBuzzSound();
+    const wrongMsg = chooseDialogue(activeVecino.neighbor, 'wrongProduct', activeVecino.product);
+    showSpeech(activeVecino.neighbor, wrongMsg, false);
+    hintTextEl.textContent = `¡Ese no es! Pidió ${activeVecino.product.name} (-paciencia).`;
+    return;
+  }
+
+  const prod = activeVecino.product;
+  if ((gameState.stock[prod.id] || 0) <= 0) {
+    const msg = chooseDialogue(activeVecino.neighbor, 'missingProduct', prod);
+    showSpeech(activeVecino.neighbor, msg, false);
+    vecinoState = 'LEAVING';
+    stateTimer = 1.5;
+    return;
+  }
+
+  const isFast = !bySobrino && activeVecino.patience >= 0.65;
+  const isLiked = activeVecino.neighbor.likes?.includes(prod.id);
+  const tipBase = isFast ? Math.max(2, Math.round(prod.price * 0.25)) : 0;
+  const tipUpgrade = (gameState.upgrades.includes('pintura') || gameState.ornaments.includes('ventilador')) && tipBase > 0 ? tipBase + 1 : tipBase;
+  const tipMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.tipMultiplier : 1.0;
+  const tip = Math.round(tipUpgrade * tipMult) + (isLiked ? 1 : 0);
+  const isColdDrink = prod.id === 'refrescos' || prod.id === 'hielo' || prod.id === 'micheladas';
+  const isBlackoutNow = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
+  const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(prod.price * 0.3) : 0;
+  const gatoBonus = gameState.ornaments.includes('gato') ? 2 : 0;
+  const earned = prod.price + refriBonus + tip + gatoBonus;
+
+  const mem = getMemory(activeVecino.neighbor.id);
+  mem.served += 1;
+
+  gameState.stock[prod.id] -= 1;
+  gameState.pesos += earned;
+  gameState.despachados += 1;
+  gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + (isFast ? 2 : 1));
+  saveGameState(gameState);
+  updateHUD();
+
+  playCoinSound();
+  if (productMeshes[prod.id]) {
+    spawnCoinBurst(productMeshes[prod.id].position);
+  }
+  triggerFloatingGain(tip > 0 ? `+$${prod.price + refriBonus} (+$${tip} propina)` : `+$${earned}`);
+  bounceProductId = prod.id;
+  bounceTimer = 1;
+
+  if (activeVecino.mesh.userData.patience) {
+    activeVecino.mesh.userData.patience.group.visible = false;
+  }
+
+  const thanksCat = isLiked && Math.random() < 0.6 ? 'favoriteProduct' : 'thanks';
+  const thanksMsg = chooseDialogue(activeVecino.neighbor, thanksCat, prod);
+  showSpeech(activeVecino.neighbor, thanksMsg, false);
+  vecinoState = 'LEAVING';
+  stateTimer = 0.85;
+  hintTextEl.textContent = tip > 0 ? '¡Atendido rápido! +Propina y +Reputación.' : '¡Despachado! Esperando al siguiente vecino...';
+}
+
+function stopThief(method = 'catch') {
+  if (!activeVecino || (vecinoState !== 'SNEAKING' && vecinoState !== 'FLEEING_THIEF')) return;
+  const { neighbor, product, stolenQty } = activeVecino;
+  activeVecino.mesh.scale.y = 1;
+
+  if (stolenQty > 0) {
+    gameState.stock[product.id] = (gameState.stock[product.id] || 0) + stolenQty;
+    activeVecino.stolenQty = 0;
+  }
+
+  const reward = method === 'catch' ? 15 : 6;
+  gameState.pesos += reward;
+  gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + (method === 'catch' ? 3 : 2));
+  saveGameState(gameState);
+  updateHUD();
+  playCoinSound();
+  triggerFloatingGain(method === 'catch' ? `¡Atrapado! +$${reward}` : `¡Espantado! +$${reward}`, '#4be374');
+
+  showSpeech(neighbor, method === 'catch' ? '¡Perdón, ya no lo vuelvo a hacer!' : '¡Ya me voy, no grites!', false, false);
+  vecinoState = 'LEAVING';
+  stateTimer = 0.8;
+  hintTextEl.textContent = method === 'catch'
+    ? `¡Atrapaste al ladrón! Recuperaste todo y ganaste +$${reward}.`
+    : `¡Gritaste a tiempo! El ladrón salió corriendo (+$${reward}).`;
+}
+
+yellThiefBtn.addEventListener('click', () => stopThief('yell'));
+catchThiefBtn.addEventListener('click', () => stopThief('catch'));
+
+fiadoYesBtn.addEventListener('click', () => {
+  if (vecinoState !== 'FIADO_WAIT' || !activeVecino) return;
+  const { neighbor, product } = activeVecino;
+  if ((gameState.stock[product.id] || 0) > 0) {
+    gameState.stock[product.id] -= 1;
+    gameState.despachados += 1;
+    const paybackBonus = (gameState.upgrades.includes('altar_pro') ? 0.15 : 0)
+      + (gameState.ornaments.includes('altar_interior') ? 0.1 : 0);
+    if (Math.random() < Math.min(0.98, neighbor.paybackChance + paybackBonus)) {
+      pendingPaybacks[neighbor.id] = product.price * 2;
+    } else {
+      gameState.fiadoBurned[neighbor.id] = (gameState.fiadoBurned[neighbor.id] || 0) + 1;
+    }
+    saveGameState(gameState);
+    updateHUD();
+  }
+  const msg = chooseDialogue(neighbor, 'fiadoAccepted', product);
+  showSpeech(neighbor, msg, false);
+  vecinoState = 'LEAVING';
+  stateTimer = 1.1;
+});
+
+fiadoNoBtn.addEventListener('click', () => {
+  if (vecinoState !== 'FIADO_WAIT' || !activeVecino) return;
+  const { neighbor, product } = activeVecino;
+  const mem = getMemory(neighbor.id);
+  mem.refusedFiado += 1;
+
+  if (neighbor.fiadoReaction === 'angry') {
+    setVecinoMood(activeVecino, 'angry');
+    mem.banVisits = 2;
+    gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 4);
+    playBuzzSound();
+    hintTextEl.textContent = `${neighbor.name} se enojó y dejará de venir un rato (-4% Rep).`;
+  } else if (neighbor.fiadoReaction === 'gossip') {
+    setVecinoMood(activeVecino, 'impatient');
+    gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 5);
+    playBuzzSound();
+    hintTextEl.textContent = `${neighbor.name} fue a echar chisme en la cuadra (-5% Rep).`;
+  } else {
+    hintTextEl.textContent = `${neighbor.name} entendió que no puedes fiar.`;
+  }
+
+  saveGameState(gameState);
+  updateHUD();
+  if (activeVecino.mesh.userData.patience) {
+    activeVecino.mesh.userData.patience.group.visible = false;
+  }
+  const msg = chooseDialogue(neighbor, 'fiadoRejected', product);
+  showSpeech(neighbor, msg, false);
+  vecinoState = 'LEAVING';
+  stateTimer = 1.2;
+});
+
+// Pointer Lock ONLY in Street / Interior mode; Counter mode uses classic drag-to-look & direct click
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+
+let isDragLooking = false;
+let lastPtrX = 0;
+let lastPtrY = 0;
+let totalDragDist = 0;
+
+function raycastAndDispatch(ndcX, ndcY) {
+  pointerNdc.set(ndcX, ndcY);
+  raycaster.setFromCamera(pointerNdc, camera);
+
+  // Interactive Piñata during Posada
+  if (eventPhase === 'ACTIVE' && currentEvent?.id === 'posada' && !eventActionDone && pinataGroup.visible) {
+    const pHits = raycaster.intersectObject(pinataGroup, true);
+    if (pHits.length > 0) {
+      eventActionBtn.click();
+      return true;
+    }
+  }
+
+  // Allow clicking/tapping a sneaking or fleeing thief anywhere (counter or street)
+  if (activeVecino && (vecinoState === 'SNEAKING' || vecinoState === 'FLEEING_THIEF')) {
+    const thiefHits = raycaster.intersectObject(activeVecino.mesh, true);
+    if (thiefHits.length > 0) {
+      stopThief('catch');
+      return true;
+    }
+  }
+
+  if (getCameraMode() !== 'counter') return false;
+
+  // In Organize Mode, select furniture/product instead of dispatching
+  if (organizeMode) {
+    const arrangeHits = raycaster.intersectObjects(getArrangeableObjects(), true);
+    if (arrangeHits.length > 0) {
+      const obj = arrangeHits[0].object;
+      const aid = obj.userData.arrangeId || obj.userData.productId;
+      if (aid) {
+        selectedArrangeId = aid;
+        orgSelectedLabel.textContent = `Seleccionado: ${aid.toUpperCase()}`;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Check interactive ABIERTO/CERRADO sign first
+  const signHits = raycaster.intersectObject(signMesh, false);
+  if (signHits.length > 0 && signHits[0].object.userData.action === 'toggle_open') {
+    toggleShopOpen();
+    return true;
+  }
+
+  const activeMeshes = Object.values(productMeshes).filter((m) => m.visible);
+  const hits = raycaster.intersectObjects(activeMeshes, true);
+  if (hits.length > 0 && hits[0].object.userData.productId) {
+    dispatchProduct(hits[0].object.userData.productId);
+    return true;
+  }
+  return false;
+}
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  crosshairEl.classList.toggle('hidden', !locked || getCameraMode() === 'counter');
+  updateHintForMode();
+});
+
+// Desktop: capture mouse ONLY when in street or interior mode
+canvas.addEventListener('click', (e) => {
+  if (window.matchMedia('(pointer: coarse)').matches) return;
+  if (shopDialog.open || minigameDialog.open) return;
+  if (getCameraMode() === 'counter') return;
+
+  if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+    canvas.requestPointerLock();
+  }
+});
+
+// Desktop: free mouse-look when pointer is locked in street/interior
+document.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas || getCameraMode() === 'counter') return;
+  setLookDelta(-e.movementX * 0.0026, -e.movementY * 0.0022);
+});
+
+// Counter mode (mouse & touch) + Street touch: drag to look, short click/tap to interact
+canvas.addEventListener('pointerdown', (e) => {
+  if (document.pointerLockElement === canvas) return;
+  isDragLooking = true;
+  lastPtrX = e.clientX;
+  lastPtrY = e.clientY;
+  totalDragDist = 0;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDragLooking || document.pointerLockElement === canvas) return;
+  const dx = e.clientX - lastPtrX;
+  const dy = e.clientY - lastPtrY;
+  totalDragDist += Math.hypot(dx, dy);
+  lastPtrX = e.clientX;
+  lastPtrY = e.clientY;
+  setLookDelta(dx * 0.0042, dy * 0.003);
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!isDragLooking) return;
+  isDragLooking = false;
+  if (canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+
+  if (totalDragDist < 10) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycastAndDispatch(nx, ny);
+  }
+});
+
+updateHintForMode();
+
+// Keyboard & D-pad controls
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  if (shopDialog.open || minigameDialog.open) return;
+  keys.add(e.code);
+  if (e.code === 'KeyG' && (vecinoState === 'SNEAKING' || vecinoState === 'FLEEING_THIEF')) {
+    stopThief('yell');
+  }
+  if ((e.code === 'Space' || e.code === 'Enter') && vecinoState === 'ORDERING' && activeVecino) {
+    dispatchProduct(activeVecino.product.id);
+  }
+});
+window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+const dpadActive = new Set();
+streetDpad.querySelectorAll('.dpad-btn').forEach((btn) => {
+  const dir = btn.dataset.move;
+  btn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    dpadActive.add(dir);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => {
+    btn.addEventListener(ev, () => dpadActive.delete(dir));
+  });
+});
+
+function updateVecino(dt, elapsed) {
+  const { share } = getShopGrowthInfo(gameState);
+
+  if (!activeVecino) {
+    if (!gameState.shopOpen) return;
+    stateTimer -= dt;
+    if (stateTimer <= 0) spawnNextVecino();
+    return;
+  }
+
+  const { mesh } = activeVecino;
+  const { leftLeg, rightLeg, leftArm, rightArm, head } = mesh.userData.parts;
+
+  if (vecinoState === 'ARRIVING') {
+    activeVecino.walkTime += dt * 7;
+    const targetX = -0.1;
+    const targetZ = -0.72;
+
+    if (mesh.position.x > targetX + 0.05) {
+      const speedMult = (gameState.upgrades.includes('rotulo') ? 1.2 : 1.0)
+        * (eventPhase === 'ACTIVE' && currentEvent ? currentEvent.spawnMultiplier : 1.0);
+      mesh.position.x -= dt * (1.4 + share * 0.5) * speedMult;
+      mesh.rotation.y = -Math.PI / 2;
+    } else if (mesh.position.z < targetZ - 0.04) {
+      mesh.position.z += dt * 1.15;
+      mesh.rotation.y = 0;
+    } else {
+      mesh.position.set(targetX, 0.05, targetZ);
+      mesh.rotation.y = 0;
+      startNeighborOrder();
+    }
+
+    const swing = Math.sin(activeVecino.walkTime) * 0.45;
+    leftLeg.rotation.x = swing;
+    rightLeg.rotation.x = -swing;
+    leftArm.rotation.x = -swing * 0.7;
+    rightArm.rotation.x = swing * 0.7;
+    mesh.position.y = 0.05 + Math.abs(Math.sin(activeVecino.walkTime)) * 0.025;
+  } else if (vecinoState === 'SNEAKING') {
+    // Thief clues: crouching & looking side to side
+    mesh.scale.y = 0.78;
+    head.rotation.y = Math.sin(elapsed * 9.5) * 0.55;
+    leftArm.rotation.x = -0.35;
+    rightArm.rotation.x = -0.35;
+
+    activeVecino.sneakTimer -= dt;
+    if (activeVecino.sneakTimer <= 0) {
+      mesh.scale.y = 1;
+      const qty = Math.min(2, gameState.stock[activeVecino.product.id] || 0);
+      if (qty > 0) {
+        gameState.stock[activeVecino.product.id] -= qty;
+        activeVecino.stolenQty = qty;
+        saveGameState(gameState);
+        updateHUD();
+      }
+      playBuzzSound();
+      vecinoState = 'FLEEING_THIEF';
+      showSpeech(activeVecino.neighbor, '¡Jaja, ahí nos vemos!', false, true);
+      hintTextEl.textContent = `¡Se robó ${qty} ${activeVecino.product.name}! ¡Sal a la calle y persíguelo o grita (G)!`;
+    }
+  } else if (vecinoState === 'FLEEING_THIEF') {
+    const camSpeed = gameState.upgrades.includes('camaras') ? 1.55 : 2.35;
+    activeVecino.walkTime += dt * 11;
+    mesh.position.x -= dt * camSpeed;
+    mesh.rotation.y = -Math.PI / 2;
+
+    const swing = Math.sin(activeVecino.walkTime) * 0.65;
+    leftLeg.rotation.x = swing;
+    rightLeg.rotation.x = -swing;
+    leftArm.rotation.x = -swing * 0.8;
+    rightArm.rotation.x = swing * 0.8;
+
+    // Chase catch in street mode
+    if (getCameraMode() === 'street') {
+      const sPos = getStreetPos();
+      if (Math.hypot(sPos.x - mesh.position.x, sPos.z - mesh.position.z) < 2.1) {
+        stopThief('catch');
+        return;
+      }
+    }
+
+    if (mesh.position.x < -16) {
+      gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 3);
+      saveGameState(gameState);
+      updateHUD();
+      exteriorRoot.remove(mesh);
+      activeVecino = null;
+      vecinoState = 'SPAWNING';
+      stateTimer = 1.0;
+      speechBubble.classList.add('hidden');
+      thiefActionsEl.classList.add('hidden');
+      hintTextEl.textContent = 'El ladrón escapó con la mercancía (-3% Rep).';
+    }
+  } else if (vecinoState === 'ORDERING' || vecinoState === 'FIADO_WAIT') {
+    leftLeg.rotation.x *= 0.85;
+    rightLeg.rotation.x *= 0.85;
+    leftArm.rotation.x = activeVecino.mood === 'angry' ? -0.45 : leftArm.rotation.x * 0.85;
+    rightArm.rotation.x = activeVecino.mood === 'angry' ? -0.45 + Math.sin(elapsed * 8) * 0.1 : -0.25 + Math.sin(elapsed * 3) * 0.06;
+    head.rotation.y = Math.sin(elapsed * 1.8) * 0.08;
+    mesh.position.y = 0.05;
+
+    // Patience countdown & mood transitions
+    activeVecino.patience = Math.max(0, activeVecino.patience - dt * activeVecino.patienceRate);
+    updatePatienceVisual(activeVecino);
+
+    if (activeVecino.patience <= 0) {
+      setVecinoMood(activeVecino, 'angry');
+      if (mesh.userData.patience) mesh.userData.patience.group.visible = false;
+      gameState.reputation = Math.max(0, (gameState.reputation ?? 50) - 6);
+      saveGameState(gameState);
+      updateHUD();
+      playBuzzSound();
+      const leaveMsg = chooseDialogue(activeVecino.neighbor, 'angryLeave', activeVecino.product);
+      showSpeech(activeVecino.neighbor, leaveMsg, false);
+      hintTextEl.textContent = `¡${activeVecino.neighbor.name} se fue enojado! Bajó tu reputación.`;
+      vecinoState = 'LEAVING';
+      stateTimer = 1.0;
+      return;
+    }
+
+    if (activeVecino.patience < 0.25 && activeVecino.mood !== 'angry') {
+      setVecinoMood(activeVecino, 'angry');
+      if (vecinoState === 'ORDERING') {
+        const msg = chooseDialogue(activeVecino.neighbor, 'angry', activeVecino.product);
+        showSpeech(activeVecino.neighbor, msg, false);
+      }
+    } else if (activeVecino.patience < 0.6 && activeVecino.patience >= 0.25 && activeVecino.mood === 'calm') {
+      setVecinoMood(activeVecino, 'impatient');
+      if (vecinoState === 'ORDERING') {
+        const msg = chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
+        showSpeech(activeVecino.neighbor, msg, false);
+      }
+    }
+
+    // Sobrino auto-dispatch (disabled during Apagón: sin caja)
+    const isBlackout = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
+    if (vecinoState === 'ORDERING' && gameState.sobrinoHired && !isBlackout) {
+      sobrinoTimer -= dt;
+      if (sobrinoTimer <= 0) {
+        dispatchProduct(activeVecino.product.id, true);
+      }
+    }
+  } else if (vecinoState === 'LEAVING') {
+    stateTimer -= dt;
+    if (stateTimer > 0) {
+      leftArm.rotation.x *= 0.85;
+      rightArm.rotation.x *= 0.85;
+      return;
+    }
+    speechBubble.classList.add('hidden');
+    fiadoActionsEl.classList.add('hidden');
+    activeVecino.walkTime += dt * 7.5;
+
+    if (mesh.position.z > -1.15) {
+      mesh.position.z -= dt * 1.15;
+      mesh.rotation.y = Math.PI;
+    } else {
+      mesh.position.x -= dt * 1.6;
+      mesh.rotation.y = -Math.PI / 2;
+    }
+
+    const swing = Math.sin(activeVecino.walkTime) * 0.45;
+    leftLeg.rotation.x = swing;
+    rightLeg.rotation.x = -swing;
+    leftArm.rotation.x = -swing * 0.7;
+    rightArm.rotation.x = swing * 0.7;
+
+    if (mesh.position.x < -4.0) {
+      exteriorRoot.remove(mesh);
+      activeVecino = null;
+      vecinoState = 'SPAWNING';
+      // Faster spawn as shop steals customers from competitors
+      stateTimer = Math.max(0.3, 1.3 - share * 0.9);
+    }
+  }
+}
+
+const clock = new THREE.Clock();
+let maquinitaTimer = 6.0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  const isBlackout = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
+  if (gameState.upgrades.includes('maquinita') && !isBlackout) {
+    maquinitaTimer -= dt;
+    if (maquinitaTimer <= 0) {
+      maquinitaTimer = 6.0;
+      gameState.pesos += 4;
+      saveGameState(gameState);
+      pesosDisplay.textContent = `$${gameState.pesos}`;
+    }
+  }
+
+  if (getCameraMode() === 'counter') {
+    if (keys.has('ArrowLeft') || keys.has('KeyA')) setLookDelta(dt * 1.2, 0);
+    if (keys.has('ArrowRight') || keys.has('KeyD')) setLookDelta(-dt * 1.2, 0);
+  } else {
+    let fwd = 0;
+    let str = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp') || dpadActive.has('forward')) fwd += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown') || dpadActive.has('backward')) fwd -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight') || dpadActive.has('right')) str += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft') || dpadActive.has('left')) str -= 1;
+    if (fwd !== 0 || str !== 0) {
+      movePlayer(fwd, str, dt);
+    }
+  }
+
+  // Highlight requested product on the counter (only when no custom layout is overriding or keep base y)
+  Object.entries(productMeshes).forEach(([pid, mesh]) => {
+    if (!mesh.visible) return;
+    const baseY = gameState.layout[pid]?.y ?? 0.97;
+    if (!organizeMode && vecinoState === 'ORDERING' && activeVecino?.product.id === pid) {
+      mesh.position.y = baseY + Math.abs(Math.sin(elapsed * 4.5)) * 0.018;
+    } else if (bounceProductId === pid && bounceTimer > 0) {
+      bounceTimer = Math.max(0, bounceTimer - dt * 4);
+      mesh.position.y = baseY + Math.sin(bounceTimer * Math.PI) * 0.06;
+    } else {
+      mesh.position.y = baseY;
+    }
+  });
+
+  const { share } = getShopGrowthInfo(gameState);
+  const activeEvId = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.id : null;
+  updateCamera(dt);
+  const { phaseName, gameDay } = updateAtmosphere(elapsed, share, dt, activeEvId);
+  updateEventSystem(dt, gameDay);
+  updateRandomBarrioEvents(dt);
+  if (timePhaseDisplay.textContent !== phaseName) {
+    timePhaseDisplay.textContent = phaseName;
+  }
+
+  // Contextual street & store visit prompts
+  const mode = getCameraMode();
+  if (mode === 'street') {
+    const sPos = getStreetPos();
+
+    // Catch rogue dog during perro_suelto event
+    if (activeEvId === 'perro_suelto' && !rogueDogCaught && rogueDog.visible) {
+      if (Math.hypot(sPos.x - rogueDog.position.x, sPos.z - rogueDog.position.z) < 2.2) {
+        rogueDogCaught = true;
+        rogueDog.visible = false;
+        const pid = gameState.unlocked[Math.floor(Math.random() * gameState.unlocked.length)] || 'chicles';
+        gameState.stock[pid] = (gameState.stock[pid] || 0) + 2;
+        gameState.pesos += 15;
+        saveGameState(gameState);
+        updateHUD();
+        playCoinSound();
+        triggerFloatingGain('¡Perro atrapado! +$15', '#4be374');
+        hintTextEl.textContent = '¡Alcanzaste al perro suelto y recuperaste la mercancía (+$15)!';
+      }
+    }
+
+    // Check hidden secrets pickup
+    colonia.secretsData.forEach((sec) => {
+      if (!gameState.secretsFound.includes(sec.id)) {
+        const dist = Math.hypot(sPos.x - sec.x, sPos.z - sec.z);
+        if (dist < 1.8) {
+          gameState.secretsFound.push(sec.id);
+          gameState.pesos += sec.reward;
+          gameState.reputation = Math.min(100, (gameState.reputation ?? 50) + 5);
+          saveGameState(gameState);
+          updateHUD();
+          playCoinSound();
+          triggerFloatingGain(`¡Secreto! +$${sec.reward}`, '#ffd859');
+          hintTextEl.textContent = `¡Encontraste un secreto: ${sec.name}! (+$${sec.reward} y +5% Rep)`;
+        }
+      }
+    });
+
+    const nearStore = getNearbyStore();
+    const nearDelivery = activeDelivery && Math.hypot(sPos.x - activeDelivery.x, sPos.z - activeDelivery.z) < 2.6;
+    const nearTianguis = activeEvId === 'tianguis' && colonia.tianguisStalls.some((st) => Math.hypot(sPos.x - st.x, sPos.z - st.z) < 2.6);
+    const nearVendor = nearTianguis || Math.hypot(sPos.x - colonia.ambulanteGroup.position.x, sPos.z - colonia.ambulanteGroup.position.z) < 2.5;
+
+    if (nearStore || nearDelivery || nearVendor) {
+      storePromptEl.classList.remove('hidden');
+      deliverHereBtn.classList.toggle('hidden', !nearDelivery);
+      if (nearDelivery) deliverHereBtn.textContent = `Entregar en ${activeDelivery.label} (+$${activeDelivery.reward})`;
+
+      vendorBuyBtn.classList.toggle('hidden', !nearVendor);
+      vendorBuyBtn.disabled = gameState.pesos < 20;
+
+      enterStoreBtn.classList.toggle('hidden', !nearStore);
+      if (nearStore) enterStoreBtn.textContent = `Entrar a ${nearStore.name}`;
+
+      talkClerkBtn.classList.add('hidden');
+      buySupplierBtn.classList.add('hidden');
+      heistBodegaBtn.classList.add('hidden');
+      exitStoreBtn.classList.add('hidden');
+    } else {
+      storePromptEl.classList.add('hidden');
+    }
+  } else if (mode === 'interior') {
+    const activeStore = getActiveStore();
+    if (activeStore) {
+      storePromptEl.classList.remove('hidden');
+      deliverHereBtn.classList.add('hidden');
+      vendorBuyBtn.classList.add('hidden');
+      enterStoreBtn.classList.add('hidden');
+      talkClerkBtn.classList.remove('hidden');
+      buySupplierBtn.classList.remove('hidden');
+      buySupplierBtn.textContent = activeStore.offerLabel;
+      buySupplierBtn.disabled = gameState.pesos < activeStore.offerCost;
+      heistBodegaBtn.classList.toggle('hidden', activeStore.id !== 'bodega');
+      exitStoreBtn.classList.remove('hidden');
+    }
+  } else {
+    storePromptEl.classList.add('hidden');
+  }
+
+  updateVecino(dt, elapsed);
+  updateCoins(dt);
+
+  renderer.render(scene, camera);
+}
+
+animate();
