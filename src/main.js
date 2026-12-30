@@ -8,6 +8,18 @@ import { EVENTS } from './data/events.js';
 import { loadGameState, saveGameState, getShopGrowthInfo } from './state.js';
 import { mountMinigames } from './minigames.js';
 import { createPreview3D, getItemBadgeSvg } from './preview3d.js';
+import {
+  playCoinSound,
+  playBuzzSound,
+  playArriveSound,
+  playShutterSound,
+  playBarkSound,
+  playAlarmSound,
+  setMusicEnabled,
+  setVoiceEnabled,
+  speakDialogue,
+  unlockAudio,
+} from './audio.js';
 
 const canvas = document.getElementById('game-canvas');
 const crosshairEl = document.getElementById('crosshair');
@@ -66,6 +78,10 @@ const orgRestoreBtn = document.getElementById('org-restore-btn');
 const orgDoneBtn = document.getElementById('org-done-btn');
 const profanityBtn = document.getElementById('profanity-btn');
 const profanityLabel = document.getElementById('profanity-label');
+const musicBtn = document.getElementById('music-btn');
+const musicLabel = document.getElementById('music-label');
+const voiceBtn = document.getElementById('voice-btn');
+const voiceLabel = document.getElementById('voice-label');
 const shopPanelBtn = document.getElementById('shop-panel-btn');
 const shopDialog = document.getElementById('shop-dialog');
 const closeShopBtn = document.getElementById('close-shop-btn');
@@ -134,6 +150,10 @@ function updateHUD() {
   shareDisplay.textContent = `${Math.round(share * 100)}%`;
   repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
   profanityLabel.textContent = `Modismos: ${gameState.groserias ? 'SÍ' : 'NO'}`;
+  musicLabel.textContent = `Música: ${gameState.musicEnabled ? 'SÍ' : 'NO'}`;
+  voiceLabel.textContent = `Voz: ${gameState.voiceEnabled ? 'SÍ' : 'NO'}`;
+  setMusicEnabled(gameState.musicEnabled);
+  setVoiceEnabled(gameState.voiceEnabled);
   shopOpenLabel.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
   shopOpenBtn.firstElementChild.textContent = gameState.shopOpen ? '🟢' : '🔴';
   shopOpenBtn.style.borderColor = gameState.shopOpen ? '#4be374' : '#e83b3b';
@@ -170,37 +190,10 @@ window.addEventListener('orientationchange', syncAutoLandscape);
 syncAutoLandscape();
 updateHUD();
 
-// Retro Web Audio chimes
-let audioCtx = null;
-function playTone(freqs, duration = 0.22, type = 'square') {
-  try {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    freqs.forEach(([freq, offset]) => {
-      osc.frequency.setValueAtTime(freq, now + offset);
-    });
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
-  } catch {
-    // Audio optional
-  }
-}
-
-function playCoinSound() {
-  playTone([[659.25, 0], [880, 0.05], [1318.5, 0.1]], 0.28, 'square');
-}
+// Unlock Web Audio + background music on first user gesture
+['pointerdown', 'keydown'].forEach((ev) => {
+  window.addEventListener(ev, () => unlockAudio(), { once: true });
+});
 
 // 3D Coin burst animation on sale
 const activeCoins = [];
@@ -238,10 +231,6 @@ function updateCoins(dt) {
       activeCoins.splice(i, 1);
     }
   }
-}
-
-function playBuzzSound() {
-  playTone([[196, 0], [146.83, 0.09]], 0.24, 'sawtooth');
 }
 
 function triggerFloatingGain(text, color = '#69f09c') {
@@ -540,6 +529,7 @@ function toggleShopOpen() {
   saveGameState(gameState);
   updateHUD();
   updateHintForMode();
+  playShutterSound();
   if (!gameState.shopOpen) {
     hintTextEl.textContent = 'Tienda CERRADA • Puedes surtir, decorar y explorar sin perder clientes.';
     if (activeVecino && vecinoState !== 'LEAVING') {
@@ -558,6 +548,18 @@ shopOpenBtn.addEventListener('click', toggleShopOpen);
 
 profanityBtn.addEventListener('click', () => {
   gameState.groserias = !gameState.groserias;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+musicBtn.addEventListener('click', () => {
+  gameState.musicEnabled = !gameState.musicEnabled;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+voiceBtn.addEventListener('click', () => {
+  gameState.voiceEnabled = !gameState.voiceEnabled;
   saveGameState(gameState);
   updateHUD();
 });
@@ -888,6 +890,7 @@ function showSpeech(neighbor, text, showFiado = false, showThief = false) {
   speechBubble.classList.remove('hidden');
   fiadoActionsEl.classList.toggle('hidden', !showFiado);
   thiefActionsEl.classList.toggle('hidden', !showThief);
+  speakDialogue(text, neighbor.id);
 }
 
 function chooseDialogue(neighbor, category, product) {
@@ -1026,9 +1029,10 @@ function startNeighborOrder() {
     const dogBark = gameState.upgrades.includes('perro_guardian') ? ' ¡GUAU! ¡El perro te avisa!' : '';
     showSpeech(neighbor, '*mira a los lados y se agacha disimuladamente*', false, true);
     hintTextEl.textContent = `¡Cuidado! Parece que quiere robar ${product.name}. ¡Grita (G) o atrápalos!${dogBark}`;
-    if (gameState.upgrades.includes('perro_guardian')) playBuzzSound();
+    if (gameState.upgrades.includes('perro_guardian')) playBarkSound();
     return;
   }
+  playArriveSound();
 
   if (paybackAmount > 0) {
     // Neighbor returns to pay double their fiado!
@@ -1517,7 +1521,7 @@ function updateVecino(dt, elapsed) {
         saveGameState(gameState);
         updateHUD();
       }
-      playBuzzSound();
+      playAlarmSound();
       vecinoState = 'FLEEING_THIEF';
       showSpeech(activeVecino.neighbor, '¡Jaja, ahí nos vemos!', false, true);
       hintTextEl.textContent = `¡Se robó ${qty} ${activeVecino.product.name}! ¡Sal a la calle y persíguelo o grita (G)!`;
