@@ -968,12 +968,13 @@ function spawnNextVecino() {
   if (gameState.ornaments.includes('focos_colores')) patienceMult *= 0.9;
   const patienceRate = baseRate * patienceMult;
 
-  // Decide if this neighbor will attempt a stealth theft (reduced by mirrors, cameras, guard dog; higher during blackout)
-  let thiefChance = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon' ? 0.42 : 0.22;
+  // Only chakalitos/shady characters attempt stealth theft (never friendly doñitas!)
+  const THIEF_IDS = new Set(['nini', 'bryan', 'fiador']);
+  let thiefChance = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon' ? 0.55 : 0.35;
   if (gameState.upgrades.includes('espejos')) thiefChance *= 0.75;
   if (gameState.upgrades.includes('camaras')) thiefChance *= 0.65;
   if (gameState.upgrades.includes('perro_guardian')) thiefChance *= 0.6;
-  const isThief = (gameState.stock[requestedProduct.id] || 0) > 0 && Math.random() < thiefChance;
+  const isThief = THIEF_IDS.has(neighbor.id) && (gameState.stock[requestedProduct.id] || 0) > 0 && Math.random() < thiefChance;
 
   // Decide fiado up front so we can preload the exact voice line while walking
   const fiadoMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.fiadoMultiplier : 1.0;
@@ -1013,6 +1014,9 @@ function spawnNextVecino() {
       const preThanks = chooseDialogue(neighbor, 'thanks', requestedProduct);
       activeVecino.preloadedThanks = preThanks;
       preloadVoice(preThanks.text, neighbor.id);
+      const preImp = chooseDialogue(neighbor, 'impatient', requestedProduct);
+      activeVecino.preloadedImpatient = preImp;
+      preloadVoice(preImp.text, neighbor.id);
     }
   }
 
@@ -1178,7 +1182,7 @@ function dispatchProduct(productId, bySobrino = false) {
     activeVecino.mesh.userData.patience.group.visible = false;
   }
 
-  const thanksCat = isLiked && Math.random() < 0.6 ? 'favoriteProduct' : 'thanks';
+  const thanksCat = isLiked && Math.random() < 0.25 ? 'favoriteProduct' : 'thanks';
   const thanksD = thanksCat === 'thanks' && activeVecino.preloadedThanks
     ? activeVecino.preloadedThanks
     : chooseDialogue(activeVecino.neighbor, thanksCat, prod);
@@ -1628,7 +1632,7 @@ function updateVecino(dt, elapsed) {
     } else if (activeVecino.patience < 0.6 && activeVecino.patience >= 0.25 && activeVecino.mood === 'calm') {
       setVecinoMood(activeVecino, 'impatient');
       if (vecinoState === 'ORDERING' && !isVoicePlaying()) {
-        const d = chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
+        const d = activeVecino.preloadedImpatient || chooseDialogue(activeVecino.neighbor, 'impatient', activeVecino.product);
         showSpeech(activeVecino.neighbor, d.text, false, false, d.voiceKey);
       }
     }

@@ -902,8 +902,20 @@ export const MOOD_DIALOGUES = {
   ],
   favoriteProduct: [
     {
-      spicy: '¡Uff, {prod} es mi favorito! Gracias por tenerlo.',
+      spicy: '¡Uff, {prod} es mi favorito! Qué buen gusto tienes.',
       clean: '¡Qué rico, {prod} es mi favorito! Muchas gracias.',
+    },
+    {
+      spicy: '¡No manches, justo se me antojaba {prod}! Eres la neta.',
+      clean: '¡Justo se me antojaba {prod}! Qué bien que tienes.',
+    },
+    {
+      spicy: '¡A huevo, {prod} nunca falla! Ahí nos vemos.',
+      clean: '¡{prod} siempre cae de maravilla! Gracias.',
+    },
+    {
+      spicy: '¡Qué chido que siempre tengas {prod}! Cuídate.',
+      clean: '¡Qué bueno que siempre tienes {prod}! Hasta luego.',
     },
   ],
 };
