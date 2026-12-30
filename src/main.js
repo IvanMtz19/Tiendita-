@@ -49,6 +49,7 @@ const yellThiefBtn = document.getElementById('yell-thief-btn');
 const catchThiefBtn = document.getElementById('catch-thief-btn');
 const floatingGainEl = document.getElementById('floating-gain');
 const hintTextEl = document.getElementById('hint-text');
+const landscapeBtn = document.getElementById('landscape-btn');
 
 const toggleModeBtn = document.getElementById('toggle-mode-btn');
 const toggleModeLabel = document.getElementById('toggle-mode-label');
@@ -147,6 +148,39 @@ function updateHUD() {
 moreMenuBtn.addEventListener('click', () => {
   moreDrawer.classList.toggle('hidden');
 });
+
+// Landscape orientation preference for mobile
+async function tryLockLandscape() {
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    // Ignore if fullscreen not allowed
+  }
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch {
+    // Ignore on browsers that require manual rotation (e.g. iOS Safari)
+  }
+  checkOrientationUI();
+}
+
+function checkOrientationUI() {
+  const isPortraitMobile = window.matchMedia('(pointer: coarse)').matches && window.innerHeight > window.innerWidth;
+  landscapeBtn.classList.toggle('hidden', !isPortraitMobile);
+}
+
+landscapeBtn.addEventListener('click', () => {
+  tryLockLandscape();
+  hintTextEl.textContent = 'Gira tu celular en horizontal para una mejor vista.';
+});
+
+window.addEventListener('resize', checkOrientationUI);
+window.addEventListener('orientationchange', checkOrientationUI);
+checkOrientationUI();
 updateHUD();
 
 // Retro Web Audio chimes

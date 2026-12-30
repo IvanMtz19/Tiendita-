@@ -1,0 +1,9 @@
+{
+  "name": "La tiendita de la esquina",
+  "short_name": "La Tiendita",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090b14",
+  "theme_color": "#090b14"
+}
