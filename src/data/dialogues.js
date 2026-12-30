@@ -534,38 +534,50 @@ export const NEIGHBORS = [
 export const MOOD_DIALOGUES = {
   impatient: [
     {
-      spicy: 'Órale, güey, ¿todavía tarda mi {prod}? Ya llevo rato esperando.',
+      spicy: 'Órale, güey, ¿todavía tarda mi {prod}? Ya me estoy emputando.',
       clean: 'Disculpa, ¿todavía tarda mi {prod}? Ya llevo un rato esperando.',
     },
     {
-      spicy: '¡Muévete, veci, que no tengo todo el día para {prod}!',
+      spicy: '¡Muévete, cabrón, que no tengo todo el pinche día para {prod}!',
       clean: 'Por favor, vecino, ¿me pasas {prod}? Tengo algo de prisa.',
+    },
+    {
+      spicy: 'No mames, ¿qué estás haciendo? Pásame {prod} de una vez.',
+      clean: 'Oye, ¿sí me vas a atender? Necesito {prod}, por favor.',
     },
   ],
   angry: [
     {
-      spicy: '¡No manches, qué pinche lentitud! ¡Dame {prod} ya o me largo!',
+      spicy: '¡No mames, qué pinche lentitud! ¡Dame mi {prod} ya o a la chingada!',
       clean: '¡Qué lentitud! Por favor dame {prod} ya o me voy a otro lado.',
     },
     {
-      spicy: '¡Me cae que mejor me iba al Óxido 24! ¡Pásame {prod}!',
+      spicy: '¡Me lleva la chingada contigo! ¡Me hubiera ido al Óxido 24, pásame {prod}!',
       clean: '¡De verdad que me hubiera ido al Óxido 24! ¡Pásame {prod}!',
+    },
+    {
+      spicy: '¡Pinche tiendita lenta, no vales madre! ¡Apúrate con {prod}!',
+      clean: '¡Qué mal servicio, qué desesperación! ¡Apúrate con {prod}!',
     },
   ],
   wrongProduct: [
     {
-      spicy: '¡Ese no es, güey! Yo te pedí {prod}, pon atención.',
+      spicy: '¡Ese no es, pendejo! Yo te pedí {prod}, ¡abre los pinches ojos!',
       clean: '¡Ese no es! Yo te pedí {prod}, por favor pon atención.',
     },
     {
-      spicy: 'No manches, eso no es {prod}. ¡Fíjate bien!',
+      spicy: '¿Estás ciego o qué chingados? Eso no es {prod}. ¡Fíjate bien!',
       clean: 'Oye, eso no es {prod}. ¡Fíjate bien, por favor!',
     },
   ],
   angryLeave: [
     {
-      spicy: '¡Ya me cansé de esperar, qué mal servicio! Ahí se ven.',
+      spicy: '¡Vete mucho a la chingada con tu pinche servicio! ¡Ni vuelvo!',
       clean: '¡Ya me cansé de esperar, qué mal servicio! Me voy.',
+    },
+    {
+      spicy: '¡Qué pérdida de tiempo, cabrón! Ahí te quedas con tu changarro.',
+      clean: 'Qué pérdida de tiempo. Ahí nos vemos.',
     },
   ],
   rememberRefused: [
