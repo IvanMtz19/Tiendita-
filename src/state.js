@@ -22,6 +22,7 @@ export function getDefaultState() {
     reputation: 50,
     upgrades: [],
     ornaments: [],
+    productLevels: {},
     secretsFound: [],
     layout: {}, // itemId -> { x, y, z, ry, stored }
     npcMemory: {}, // neighborId -> { served, refusedFiado, banVisits, trust }
@@ -65,6 +66,7 @@ export function loadGameState() {
       reputation: typeof parsed.reputation === 'number' ? Math.min(100, Math.max(0, parsed.reputation)) : 50,
       upgrades: Array.isArray(parsed.upgrades) ? Array.from(new Set(parsed.upgrades)) : [],
       ornaments: Array.isArray(parsed.ornaments) ? Array.from(new Set(parsed.ornaments)) : [],
+      productLevels: parsed.productLevels && typeof parsed.productLevels === 'object' ? parsed.productLevels : {},
       secretsFound: Array.isArray(parsed.secretsFound) ? Array.from(new Set(parsed.secretsFound)) : [],
       layout: parsed.layout && typeof parsed.layout === 'object' ? parsed.layout : {},
       npcMemory: parsed.npcMemory && typeof parsed.npcMemory === 'object' ? parsed.npcMemory : {},
@@ -83,6 +85,36 @@ export function saveGameState(state) {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function getProductEffectivePrice(prod, state) {
+  const lvl = Math.max(1, Number(state.productLevels?.[prod.id]) || 1);
+  const milestoneMult = Math.pow(2, Math.floor(lvl / 5));
+  const linearBonus = 1 + (lvl - 1) * 0.25;
+  return Math.round(prod.price * linearBonus * milestoneMult);
+}
+
+export function getProductLevelCost(prod, currentLvl = 1) {
+  const base = Math.max(15, Math.round(prod.price * 3.5));
+  return Math.round(base * Math.pow(1.45, Math.max(0, currentLvl - 1)));
+}
+
+export function getPassiveIncomePerSec(state) {
+  let pps = 0;
+  if (state.sobrinoHired) {
+    pps += 0.5 + (state.unlocked?.length || 1) * 0.15;
+  }
+  if (state.upgrades?.includes('maquinita')) pps += 0.8;
+  if (state.upgrades?.includes('local_ampliado')) pps += 0.6;
+  if (state.upgrades?.includes('tele_tienda')) pps += 0.9;
+  if (state.upgrades?.includes('pasillo_gondolas')) pps += 1.2;
+
+  (state.unlocked || []).forEach((pid) => {
+    const lvl = Math.max(1, Number(state.productLevels?.[pid]) || 1);
+    if (lvl > 1) pps += (lvl - 1) * 0.15;
+  });
+
+  return Math.round(pps * 10) / 10;
 }
 
 export function getShopGrowthInfo(state) {

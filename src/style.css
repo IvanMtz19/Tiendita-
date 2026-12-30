@@ -722,6 +722,12 @@ body.force-landscape .hint-text {
   gap: 0.35rem;
 }
 
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .preview-title {
   font-size: 1rem;
   font-weight: 700;

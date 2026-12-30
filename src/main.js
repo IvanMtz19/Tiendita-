@@ -5,7 +5,14 @@ import { createVecinoModel } from './models.js';
 import { PRODUCTS, SOBRINO_COST, SOBRINO_INTERVAL_SEC, UPGRADES, ORNAMENTS } from './data/prices.js';
 import { NEIGHBORS, pickDialogueWithKey } from './data/dialogues.js';
 import { EVENTS } from './data/events.js';
-import { loadGameState, saveGameState, getShopGrowthInfo } from './state.js';
+import {
+  loadGameState,
+  saveGameState,
+  getShopGrowthInfo,
+  getProductEffectivePrice,
+  getProductLevelCost,
+  getPassiveIncomePerSec,
+} from './state.js';
 import { mountMinigames } from './minigames.js';
 import { createPreview3D, getItemBadgeSvg } from './preview3d.js';
 import {
@@ -41,6 +48,7 @@ const hudEl = document.getElementById('hud');
 const canvas = document.getElementById('game-canvas');
 const crosshairEl = document.getElementById('crosshair');
 const pesosDisplay = document.getElementById('pesos-display');
+const ppsDisplay = document.getElementById('pps-display');
 const shareDisplay = document.getElementById('share-display');
 const repDisplay = document.getElementById('rep-display');
 const timePhaseDisplay = document.getElementById('time-phase-display');
@@ -113,6 +121,7 @@ const previewCanvas = document.getElementById('preview-canvas');
 const previewTitle = document.getElementById('preview-title');
 const previewDesc = document.getElementById('preview-desc');
 const previewBuyBtn = document.getElementById('preview-buy-btn');
+const previewLvlBtn = document.getElementById('preview-lvl-btn');
 const catalogGrid = document.getElementById('catalog-grid');
 const streetDpad = document.getElementById('street-dpad');
 
@@ -179,6 +188,8 @@ updateBrightnessUI();
 
 function updateHUD() {
   pesosDisplay.textContent = `$${gameState.pesos}`;
+  const pps = getPassiveIncomePerSec(gameState);
+  ppsDisplay.textContent = `+$${pps.toFixed(1)}/s`;
   const { share } = getShopGrowthInfo(gameState);
   shareDisplay.textContent = `${Math.round(share * 100)}%`;
   repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
@@ -396,16 +407,22 @@ function renderShopDialog() {
     items = PRODUCTS.map((p) => {
       const unlocked = gameState.unlocked.includes(p.id);
       const stock = gameState.stock[p.id] ?? 0;
+      const lvl = Math.max(1, Number(gameState.productLevels?.[p.id]) || 1);
+      const effPrice = getProductEffectivePrice(p, gameState);
+      const lvlCost = getProductLevelCost(p, lvl);
+      const nextLvl = lvl + 1;
+      const nextMilestone = nextLvl % 5 === 0 ? ' (¡x2!)' : '';
       const batchCost = p.cost * p.batchSize;
       const batchQty = p.batchSize + extraBatch;
+      const multBadge = lvl >= 5 ? ` ★x${Math.pow(2, Math.floor(lvl / 5))}` : '';
       return {
         id: p.id,
         cat: 'product',
-        name: p.name,
+        name: unlocked ? `${p.name} (Nv.${lvl}${multBadge})` : p.name,
         owned: unlocked,
-        sub: unlocked ? `Stock: ${stock}` : `Desbl. $${p.unlockCost}`,
+        sub: unlocked ? `$${effPrice} • Stock: ${stock}` : `Desbl. $${p.unlockCost}`,
         desc: unlocked
-          ? `Vende a $${p.price} c/u • Inventario: ${stock} • Surtir ${batchQty} pzas cuesta $${batchCost}.`
+          ? `Vende a $${effPrice} c/u • Nv.${lvl} • Stock: ${stock} • Surtir ${batchQty} pzas cuesta $${batchCost}.`
           : `Se vende a $${p.price} c/u • Desbloquear incluye ${p.initialStock} pzas.`,
         btnLabel: unlocked ? `Surtir ${batchQty} ($${batchCost})` : `Desbloquear ($${p.unlockCost})`,
         canBuy: unlocked ? gameState.pesos >= batchCost : gameState.pesos >= p.unlockCost,
@@ -424,6 +441,21 @@ function renderShopDialog() {
           updateHUD();
           renderShopDialog();
           playCoinSound();
+        },
+        lvlBtnLabel: unlocked ? `Subir Nv.${nextLvl}${nextMilestone} ($${lvlCost})` : null,
+        canLvl: unlocked && gameState.pesos >= lvlCost,
+        onLvl: () => {
+          if (!unlocked || gameState.pesos < lvlCost) return;
+          gameState.pesos -= lvlCost;
+          if (!gameState.productLevels) gameState.productLevels = {};
+          gameState.productLevels[p.id] = nextLvl;
+          saveGameState(gameState);
+          updateHUD();
+          renderShopDialog();
+          playCoinSound();
+          if (nextLvl % 5 === 0) {
+            triggerFloatingGain(`¡${p.name} Nv.${nextLvl} x2!`, '#ffd859');
+          }
         },
       };
     });
@@ -507,6 +539,16 @@ function renderShopDialog() {
   previewBuyBtn.textContent = selected.btnLabel;
   previewBuyBtn.disabled = !selected.canBuy;
   previewBuyBtn.onclick = selected.onBuy;
+
+  if (selected.lvlBtnLabel) {
+    previewLvlBtn.classList.remove('hidden');
+    previewLvlBtn.textContent = selected.lvlBtnLabel;
+    previewLvlBtn.disabled = !selected.canLvl;
+    previewLvlBtn.onclick = selected.onLvl;
+  } else {
+    previewLvlBtn.classList.add('hidden');
+    previewLvlBtn.onclick = null;
+  }
 
   items.forEach((it) => {
     const card = document.createElement('button');
@@ -1270,17 +1312,18 @@ function completeSale(prod, bySobrino = false, taskBonus = 0, taskLabel = '') {
   clearCounterTask();
   const isFast = !bySobrino && activeVecino.patience >= 0.65;
   const isLiked = activeVecino.neighbor.likes?.includes(prod.id);
-  const tipBase = isFast ? Math.max(2, Math.round(prod.price * 0.25)) : 0;
+  const baseEffPrice = getProductEffectivePrice(prod, gameState);
+  const tipBase = isFast ? Math.max(2, Math.round(baseEffPrice * 0.25)) : 0;
   const tipUpgrade = (gameState.upgrades.includes('pintura') || gameState.ornaments.includes('ventilador')) && tipBase > 0 ? tipBase + 1 : tipBase;
   const tipMult = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.tipMultiplier : 1.0;
   const tip = Math.round(tipUpgrade * tipMult) + (isLiked ? 1 : 0);
   const isColdDrink = prod.id === 'refrescos' || prod.id === 'hielo' || prod.id === 'micheladas';
   const isGondolaItem = ['papitas', 'pan_dulce', 'jabon', 'veladoras', 'tortillas', 'huevo'].includes(prod.id);
   const isBlackoutNow = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
-  const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(prod.price * 0.3) : 0;
-  const gondolaBonus = isGondolaItem && gameState.upgrades.includes('pasillo_gondolas') ? Math.round(prod.price * 0.25) : 0;
+  const refriBonus = !isBlackoutNow && isColdDrink && gameState.upgrades.includes('refri') ? Math.round(baseEffPrice * 0.3) : 0;
+  const gondolaBonus = isGondolaItem && gameState.upgrades.includes('pasillo_gondolas') ? Math.round(baseEffPrice * 0.25) : 0;
   const gatoBonus = gameState.ornaments.includes('gato') ? 2 : 0;
-  const earned = prod.price + refriBonus + gondolaBonus + tip + gatoBonus + taskBonus;
+  const earned = baseEffPrice + refriBonus + gondolaBonus + tip + gatoBonus + taskBonus;
 
   const mem = getMemory(activeVecino.neighbor.id);
   mem.served += 1;
@@ -1298,7 +1341,7 @@ function completeSale(prod, bySobrino = false, taskBonus = 0, taskLabel = '') {
   }
   const floatTxt = taskLabel
     ? `${taskLabel} +$${earned}`
-    : (tip > 0 ? `+$${prod.price + refriBonus + gondolaBonus} (+$${tip} propina)` : `+$${earned}`);
+    : (tip > 0 ? `+$${baseEffPrice + refriBonus + gondolaBonus} (+$${tip} propina)` : `+$${earned}`);
   triggerFloatingGain(floatTxt);
   bounceProductId = prod.id;
   bounceTimer = 1;
@@ -2130,14 +2173,15 @@ function updateShopVisitors(dt, elapsed) {
           const available = PRODUCTS.filter((p) => gameState.unlocked.includes(p.id) && (gameState.stock[p.id] || 0) > 0);
           if (available.length > 0) {
             const pick = available[Math.floor(Math.random() * available.length)];
+            const pickPrice = getProductEffectivePrice(pick, gameState);
             gameState.stock[pick.id] -= 1;
-            gameState.pesos += pick.price;
+            gameState.pesos += pickPrice;
             gameState.despachados += 1;
             saveGameState(gameState);
             updateHUD();
             playCoinSound();
             spawnCoinBurst(v.mesh.position);
-            triggerFloatingGain(`+$${pick.price} (Local)`);
+            triggerFloatingGain(`+$${pickPrice} (Local)`);
           }
         }
         v.phase = 'EXITING_DOOR_IN';
@@ -2155,6 +2199,9 @@ function updateShopVisitors(dt, elapsed) {
   }
 }
 
+let passiveCarry = 0;
+let passiveSaveTimer = 0;
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -2162,15 +2209,27 @@ function animate() {
 
   const isBlackout = eventPhase === 'ACTIVE' && currentEvent?.id === 'apagon';
   setTeleScreen(elapsed, isBlackout);
-  if (gameState.upgrades.includes('maquinita') && !isBlackout && !inStartMenu) {
-    if (!maquinitaJammed) {
-      maquinitaTimer -= dt;
-      if (maquinitaTimer <= 0) {
-        maquinitaTimer = 6.0;
-        gameState.pesos += 4;
-        saveGameState(gameState);
+
+  if (gameState.shopOpen && !isBlackout && !inStartMenu) {
+    const pps = getPassiveIncomePerSec(gameState);
+    if (pps > 0) {
+      passiveCarry += pps * dt;
+      if (passiveCarry >= 1) {
+        const whole = Math.floor(passiveCarry);
+        passiveCarry -= whole;
+        gameState.pesos += whole;
         pesosDisplay.textContent = `$${gameState.pesos}`;
       }
+      passiveSaveTimer += dt;
+      if (passiveSaveTimer >= 4) {
+        passiveSaveTimer = 0;
+        saveGameState(gameState);
+      }
+    }
+  }
+
+  if (gameState.upgrades.includes('maquinita') && !isBlackout && !inStartMenu) {
+    if (!maquinitaJammed) {
       maquinitaJamTimer -= dt;
       if (maquinitaJamTimer <= 0) {
         maquinitaJammed = true;

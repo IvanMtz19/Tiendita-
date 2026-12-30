@@ -55,6 +55,10 @@
             <span id="pesos-display" class="amount">$0</span>
           </div>
           <div class="stat-pill" aria-live="polite">
+            <span class="stat-ico" aria-hidden="true">📈</span>
+            <span id="pps-display" class="share-val">+$0.0/s</span>
+          </div>
+          <div class="stat-pill" aria-live="polite">
             <span class="stat-ico" aria-hidden="true">👥</span>
             <span id="share-display" class="share-val">16%</span>
           </div>
@@ -178,7 +182,10 @@
         <div class="preview-info">
           <span id="preview-title" class="preview-title">Chicles</span>
           <p id="preview-desc" class="preview-desc">Selecciona un artículo abajo para verlo en 3D.</p>
-          <button id="preview-buy-btn" type="button" class="retro-btn btn-accept">Surtir</button>
+          <div class="preview-actions">
+            <button id="preview-buy-btn" type="button" class="retro-btn btn-accept">Surtir</button>
+            <button id="preview-lvl-btn" type="button" class="retro-btn hidden">Mejorar</button>
+          </div>
         </div>
       </div>
 
