@@ -14,6 +14,11 @@ const NPC_VOICES = {
   meche: { voice: 'es-MX-DaliaNeural', pitch: '-6Hz', rate: '0.9' },
   albanil: { voice: 'es-MX-JorgeNeural', pitch: '-10Hz', rate: '1.02' },
   yessy: { voice: 'es-MX-DaliaNeural', pitch: '+14Hz', rate: '1.1' },
+  taquero: { voice: 'es-MX-JorgeNeural', pitch: '+2Hz', rate: '1.06' },
+  tamalera: { voice: 'es-MX-DaliaNeural', pitch: '-4Hz', rate: '0.94' },
+  repartidor: { voice: 'es-MX-JorgeNeural', pitch: '+8Hz', rate: '1.18' },
+  maestra: { voice: 'es-MX-DaliaNeural', pitch: '+4Hz', rate: '1.0' },
+  jubilado: { voice: 'es-MX-JorgeNeural', pitch: '-16Hz', rate: '0.88' },
 };
 
 export default async function handler(req, res) {

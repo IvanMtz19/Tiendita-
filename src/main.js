@@ -660,7 +660,7 @@ let stateTimer = 0.4;
 let sobrinoTimer = 0;
 let bounceProductId = null;
 let bounceTimer = 0;
-let lastNeighborId = null;
+let recentNeighborIds = [];
 
 // Encargos a domicilio (Deliveries), Vendedores ambulantes, Secretos & Eventos al azar
 const DELIVERY_SPOTS = [
@@ -930,8 +930,8 @@ function spawnNextVecino() {
   });
 
   const currentPhase = timePhaseDisplay.textContent || 'Día';
-  let pool = NEIGHBORS.filter((n) => n.id !== lastNeighborId && getMemory(n.id).banVisits <= 0);
-  if (pool.length === 0) pool = NEIGHBORS.filter((n) => n.id !== lastNeighborId);
+  let pool = NEIGHBORS.filter((n) => !recentNeighborIds.includes(n.id) && getMemory(n.id).banVisits <= 0);
+  if (pool.length === 0) pool = NEIGHBORS.filter((n) => n.id !== recentNeighborIds[0]);
 
   // Prefer neighbors whose routine matches the current time of day
   const routineMatches = pool.filter((n) => n.routine?.includes(currentPhase));
@@ -940,7 +940,7 @@ function spawnNextVecino() {
   }
 
   const neighbor = pool[Math.floor(Math.random() * pool.length)] || NEIGHBORS[0];
-  lastNeighborId = neighbor.id;
+  recentNeighborIds = [neighbor.id, ...recentNeighborIds].slice(0, 4);
 
   // Pick a requested product from unlocked products, weighted by active event or neighbor's tastes
   const unlockedProds = PRODUCTS.filter((p) => gameState.unlocked.includes(p.id));
