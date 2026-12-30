@@ -7,6 +7,7 @@ export const NEIGHBORS = [
     id: 'chismosa',
     name: 'Doña Chole',
     personality: 'La doña chismosa de la cuadra',
+    voiceStyle: 'dona',
     fiadoChance: 0.15,
     paybackChance: 0.85,
     fiadoReaction: 'gossip',
@@ -16,68 +17,68 @@ export const NEIGHBORS = [
     dialogues: {
       normal: [
         {
-          spicy: '¿Qué onda, güey? ¿Ya viste el chisme de los de El Óxido 24? Dame {prod}.',
-          clean: '¡Buenas noches! ¿Ya supiste lo de El Óxido 24? Dame {prod}, porfa.',
+          spicy: '¡Buenas, mijito! ¿Ya supiste el chisme de los de El Óxido 24? Dame {prod}.',
+          clean: '¡Buenas tardes, joven! ¿Ya supiste lo de El Óxido 24? Dame {prod}, porfa.',
         },
         {
-          spicy: 'No manches, ¿a poco ya subió {prod}? Todo está bien caro, pero dámelo.',
+          spicy: '¡Ay, hijo, qué caro está todo! ¿A poco ya subió {prod}? Bueno, dámelo.',
           clean: 'Uy, ¿a poco ya subió {prod}? Bueno, ni modo, dámelo de favor.',
         },
         {
-          spicy: '¡Está bien cabrón el calor, veci! Pásame {prod} rápido antes de que cierres.',
+          spicy: '¡Ay, qué calorón hace hoy, mijito! Pásame {prod} antes de que me derrita.',
           clean: '¡Hace muchísimo calor hoy! Pásame {prod} rápido, por favor.',
         },
         {
-          spicy: '¡Aguas con los rateros, manito! Me contaron que andan bravos. Dame {prod}.',
+          spicy: '¡Aguas con los rateros, mijo! Me contaron que andan bravos. Dame {prod}.',
           clean: '¡Ten cuidado en la calle, vecino! Dame {prod}, por favor.',
         },
       ],
       shopGrown: [
         {
-          spicy: 'Órale, qué chingón te quedó el changarro. Ya nadie va a Bodega La Ahorradora. Dame {prod}.',
+          spicy: '¡Ay, mijito, qué chula te quedó la tiendita! Ya nadie va a La Ahorradora. Dame {prod}.',
           clean: 'Oye, qué bonito te quedó el negocio. Ya nadie va a La Ahorradora. Dame {prod}.',
         },
         {
-          spicy: 'Aquí sí atienden chido, no como en El Óxido 24 con su única caja. Pásame {prod}.',
-          clean: 'Aquí sí atienden rápido, no como en El Óxido 24 con una sola caja. Pásame {prod}.',
+          spicy: 'Aquí sí atiendes con gusto, mijo, no como en El Óxido 24. Pásame {prod}.',
+          clean: 'Aquí sí atienden rápido, no como en El Óxido 24. Pásame {prod}.',
         },
       ],
       missingProduct: [
         {
-          spicy: '¿Cómo que no tienes {prod}, güey? ¡Surte bien porque si no me voy al Óxido!',
+          spicy: '¡Ay, hijo! ¿Cómo que no tienes {prod}? Surte bien, mijo.',
           clean: '¿Cómo que se te acabó {prod}? ¡Surte pronto para no ir hasta allá!',
         },
         {
-          spicy: 'Chale, nunca hay {prod} cuando más urgen. Ni modo, ahí luego regreso.',
+          spicy: 'Qué lástima, mijito, justo necesitaba {prod}. Ahí luego regreso.',
           clean: 'Qué pena, justo necesitaba {prod}. Bueno, regreso más tarde.',
         },
       ],
       fiadoAsk: [
         {
-          spicy: 'Oye, fíame {prod}, no seas gacho, mañana te traigo el doble con el chisme completo.',
+          spicy: 'Oye, mijito, no seas malito, fíame {prod} y mañana te traigo el doble.',
           clean: 'Oye, fíame {prod}, por favor, mañana sin falta te traigo el doble.',
         },
       ],
       fiadoAccepted: [
         {
-          spicy: '¡Eso es todo! Eres bien chido, mañana te pago.',
+          spicy: '¡Dios te lo pague, mijo! Mañana temprano te traigo tu dinero.',
           clean: '¡Muchas gracias! Qué amable, mañana te lo pago.',
         },
       ],
       fiadoRejected: [
         {
-          spicy: 'Ah, qué apretado saliste... bueno, ahí nos vemos pues.',
+          spicy: '¡Ay, qué codo saliste, mijito! Bueno, ahí nos vemos pues.',
           clean: 'Bueno, entiendo, será para la otra pues.',
         },
       ],
       fiadoPayback: [
         {
-          spicy: '¡Aquí está lo que te debía del fiado, pa que veas que no soy tranza! Y dame {prod}.',
+          spicy: '¡Mira, mijito! Aquí está el doble de lo que te debía. Y dame {prod}.',
           clean: '¡Aquí tienes lo que te debía del fiado! Y de paso dame {prod}.',
         },
       ],
       thanks: [
-        { spicy: '¡Sale, gracias! Ahí te cuento luego qué pasó.', clean: '¡Muchas gracias! Ahí nos vemos luego.' },
+        { spicy: '¡Gracias, mijo! Cuídate mucho.', clean: '¡Muchas gracias! Ahí nos vemos luego.' },
       ],
     },
   },
@@ -269,6 +270,7 @@ export const NEIGHBORS = [
     id: 'enfermera',
     name: 'Lupita',
     personality: 'La enfermera que sale de guardia',
+    voiceStyle: 'dona',
     fiadoChance: 0.15,
     paybackChance: 0.95,
     fiadoReaction: 'understanding',
@@ -278,7 +280,7 @@ export const NEIGHBORS = [
     dialogues: {
       normal: [
         {
-          spicy: 'Salí bien madreada del turno, veci. Pásame {prod} porfa.',
+          spicy: 'Salí cansadísima del turno, vecino. Pásame {prod} porfa.',
           clean: 'Salí cansadísima de la guardia, vecino. Pásame {prod}, porfa.',
         },
         {
@@ -441,6 +443,7 @@ export const NEIGHBORS = [
     id: 'estudiante',
     name: 'Sofi',
     personality: 'La universitaria desvelada',
+    voiceStyle: 'dona',
     fiadoChance: 0.25,
     paybackChance: 0.85,
     fiadoReaction: 'understanding',
@@ -497,6 +500,7 @@ export const NEIGHBORS = [
     id: 'panadero',
     name: 'Don Lucho',
     personality: 'El velador de la cuadra',
+    voiceStyle: 'dona',
     fiadoChance: 0.2,
     paybackChance: 0.85,
     fiadoReaction: 'understanding',
@@ -510,7 +514,7 @@ export const NEIGHBORS = [
           clean: 'La noche está tranquila, necesito {prod} para el rondín.',
         },
         {
-          spicy: '¿Qué onda, güey? Dame {prod} antes de que me dé sueño.',
+          spicy: '¿Qué tal, muchacho? Dame {prod} antes de que me gane el sueño en el rondín.',
           clean: 'Buenas noches, vecino. Dame {prod} para mantenerme despierto.',
         },
       ],
@@ -552,6 +556,38 @@ export const NEIGHBORS = [
 ];
 
 export const MOOD_DIALOGUES = {
+  impatient_dona: [
+    {
+      spicy: '¡Ay, mijito, apúrate con {prod} que ya me cansé de estar parada!',
+      clean: 'Disculpa, ¿todavía tarda mi {prod}? Ya llevo un rato esperando.',
+    },
+    {
+      spicy: 'Ándale, joven, no te duermas y pásame {prod} de favor.',
+      clean: 'Por favor, vecino, ¿me pasas {prod}? Tengo algo de prisa.',
+    },
+  ],
+  angry_dona: [
+    {
+      spicy: '¡Ay, qué desesperación contigo, muchacho! ¡Dame {prod} o me voy!',
+      clean: '¡Qué lentitud! Por favor dame {prod} ya o me voy a otro lado.',
+    },
+    {
+      spicy: '¡Qué barbariedad, qué lento atiendes! ¡Pásame {prod} ya!',
+      clean: '¡Qué mal servicio, qué desesperación! ¡Apúrate con {prod}!',
+    },
+  ],
+  wrongProduct_dona: [
+    {
+      spicy: '¡Ay, mijo, ese no es! Yo te pedí {prod}, fíjate bien.',
+      clean: '¡Ese no es! Yo te pedí {prod}, por favor pon atención.',
+    },
+  ],
+  angryLeave_dona: [
+    {
+      spicy: '¡Qué bárbaro, qué mal servicio, joven! Mejor me voy.',
+      clean: '¡Ya me cansé de esperar, qué mal servicio! Me voy.',
+    },
+  ],
   impatient: [
     {
       spicy: 'Órale, güey, ¿todavía tarda mi {prod}? Ya me estoy emputando.',
@@ -602,19 +638,19 @@ export const MOOD_DIALOGUES = {
   ],
   rememberRefused: [
     {
-      spicy: 'Todavía me acuerdo que no me fiaste la otra vez, güey... hoy traigo feria. Dame {prod}.',
+      spicy: 'Todavía me acuerdo que no me fiaste la otra vez... hoy traigo feria. Dame {prod}.',
       clean: 'Todavía recuerdo que no me fiaste la vez pasada... hoy sí traigo. Dame {prod}.',
     },
   ],
   rememberGood: [
     {
-      spicy: '¡Qué onda, mi tienda favorita! Siempre me tratas bien chido. Pásame {prod}.',
+      spicy: '¡Qué gusto verte! Aquí siempre atienden muy bien. Pásame {prod}.',
       clean: '¡Hola! Siempre me atiendes muy bien aquí. Pásame {prod}, por favor.',
     },
   ],
   favoriteProduct: [
     {
-      spicy: '¡Uff, {prod} es mi mero mole! Gracias por tenerlo.',
+      spicy: '¡Uff, {prod} es mi favorito! Gracias por tenerlo.',
       clean: '¡Qué rico, {prod} es mi favorito! Muchas gracias.',
     },
   ],
@@ -623,8 +659,11 @@ export const MOOD_DIALOGUES = {
 const FEMALE_NPCS = new Set(['chismosa', 'enfermera', 'estudiante']);
 
 export function pickDialogueWithKey(neighbor, category, context, groseriasEnabled, lastUsedText) {
+  const effectiveCat = neighbor.voiceStyle === 'dona' && MOOD_DIALOGUES[`${category}_dona`]
+    ? `${category}_dona`
+    : category;
   const fromChar = Boolean(neighbor.dialogues[category]);
-  const pool = neighbor.dialogues[category] || MOOD_DIALOGUES[category] || neighbor.dialogues.normal;
+  const pool = neighbor.dialogues[category] || MOOD_DIALOGUES[effectiveCat] || MOOD_DIALOGUES[category] || neighbor.dialogues.normal;
   const formatted = pool.map((entry, idx) => {
     const raw = groseriasEnabled ? entry.spicy : entry.clean;
     const text = raw
