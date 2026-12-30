@@ -151,8 +151,8 @@ function updateHUD() {
   repDisplay.textContent = `${Math.round(gameState.reputation)}%`;
   profanityLabel.textContent = `Modismos: ${gameState.groserias ? 'SÍ' : 'NO'}`;
   musicLabel.textContent = `Música: ${gameState.musicEnabled ? 'SÍ' : 'NO'}`;
-  const vLabels = { retro: 'Retro', system: 'Siri/Sis', off: 'NO' };
-  voiceLabel.textContent = `Voz: ${vLabels[gameState.voiceMode] || 'Retro'}`;
+  const vLabels = { system: 'Mexicana', retro: 'Retro', off: 'NO' };
+  voiceLabel.textContent = `Voz: ${vLabels[gameState.voiceMode] || 'Mexicana'}`;
   setMusicEnabled(gameState.musicEnabled);
   setVoiceMode(gameState.voiceMode);
   shopOpenLabel.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
@@ -191,9 +191,9 @@ window.addEventListener('orientationchange', syncAutoLandscape);
 syncAutoLandscape();
 updateHUD();
 
-// Unlock Web Audio + background music on first user gesture
-['pointerdown', 'keydown'].forEach((ev) => {
-  window.addEventListener(ev, () => unlockAudio(), { once: true });
+// Unlock Web Audio + HTMLAudioElement MP3s + background music on user gesture
+['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => {
+  window.addEventListener(ev, () => unlockAudio());
 });
 
 // 3D Coin burst animation on sale

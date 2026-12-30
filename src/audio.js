@@ -7,6 +7,8 @@ let musicEnabled = true;
 let voiceMode = 'system'; // 'system' | 'retro' | 'off'
 let retroVoiceTimer = null;
 let voiceAudio = typeof Audio !== 'undefined' ? new Audio() : null;
+let voiceAudioUnlocked = false;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 function getCtx() {
   if (!audioCtx) {
@@ -97,6 +99,26 @@ export function startBackgroundMusic() {
 export function unlockAudio() {
   getCtx();
   if (musicEnabled) startBackgroundMusic();
+  if (voiceAudio && !voiceAudioUnlocked) {
+    try {
+      voiceAudio.src = SILENT_WAV;
+      voiceAudio.muted = true;
+      const p = voiceAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          voiceAudio.pause();
+          voiceAudio.muted = false;
+          voiceAudioUnlocked = true;
+        }).catch(() => {
+          voiceAudio.muted = false;
+        });
+      } else {
+        voiceAudioUnlocked = true;
+      }
+    } catch {
+      voiceAudio.muted = false;
+    }
+  }
 }
 
 // NPC Voices: 'retro' (Web Audio Animal-Crossing/PS1 style, distinct male/female) or 'system' (Web Speech API)
@@ -206,11 +228,15 @@ export function speakDialogue(text, neighborId = 'fiador', voiceKey = null, useC
     try {
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       voiceAudio.pause();
+      voiceAudio.muted = false;
       voiceAudio.src = `/voices/${voiceKey}.mp3`;
-      voiceAudio.volume = 0.9;
+      voiceAudio.volume = 0.95;
       const p = voiceAudio.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => speakSystemFallback(text, neighborId));
+        p.catch(() => {
+          // Only fall back to system TTS if file is genuinely missing/unplayable, not autoplay block
+          if (voiceAudioUnlocked) speakSystemFallback(text, neighborId);
+        });
       }
       return;
     } catch {
