@@ -11,7 +11,43 @@
 
     <div id="crosshair" class="crosshair hidden" aria-hidden="true">+</div>
 
-    <div class="hud" role="region" aria-label="Estado de la tienda">
+    <div id="start-screen" class="start-screen" role="dialog" aria-label="Menú principal">
+      <div class="start-card">
+        <div class="start-badge">BARRIO MEXICANO 3D</div>
+        <h1 class="start-title">La tiendita de la esquina</h1>
+        <p id="start-save-info" class="start-save-info">¡Bienvenido a tu tiendita!</p>
+
+        <div id="start-main-btns" class="start-btns">
+          <button id="play-game-btn" type="button" class="retro-btn btn-accept start-play-btn">▶ Jugar</button>
+          <button id="start-options-btn" type="button" class="retro-btn">⚙️ Opciones</button>
+        </div>
+
+        <div id="start-options-panel" class="start-options hidden">
+          <div class="opt-row">
+            <span>🎵 Música</span>
+            <button id="opt-music-btn" type="button" class="retro-btn">SÍ</button>
+          </div>
+          <div class="opt-row">
+            <span>🗣️ Voz</span>
+            <button id="opt-voice-btn" type="button" class="retro-btn">Mexicana</button>
+          </div>
+          <div class="opt-row">
+            <span>💬 Modismos</span>
+            <button id="opt-profanity-btn" type="button" class="retro-btn">SÍ</button>
+          </div>
+          <div class="opt-row">
+            <label for="opt-brightness-range">☀️ Brillo</label>
+            <input id="opt-brightness-range" type="range" min="0.7" max="1.8" step="0.05" value="1.25" />
+          </div>
+          <div class="opt-row">
+            <button id="opt-reset-btn" type="button" class="retro-btn btn-reject">🗑️ Borrar partida</button>
+            <button id="opt-back-btn" type="button" class="retro-btn">← Volver</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud" class="hud is-hidden" role="region" aria-label="Estado de la tienda">
       <header class="hud-top">
         <div class="hud-stats">
           <div class="stat-pill" aria-live="polite">
@@ -56,6 +92,7 @@
         <button id="music-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🎵</span><span id="music-label">Música: SÍ</span></button>
         <button id="voice-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🗣️</span><span id="voice-label">Voz: SÍ</span></button>
         <button id="profanity-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">💬</span><span id="profanity-label">Modismos: SÍ</span></button>
+        <button id="exit-menu-btn" type="button" class="icon-pill-btn"><span aria-hidden="true">🚪</span><span>Menú</span></button>
       </div>
 
       <div id="brightness-bar" class="brightness-bar hidden" role="region" aria-label="Control de brillo">

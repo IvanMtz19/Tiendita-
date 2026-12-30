@@ -954,7 +954,13 @@ export function createTienditaScene(canvas) {
     }
   }
 
-  function updateCamera(dt) {
+  function updateCamera(dt, inMenu = false, elapsed = 0) {
+    if (inMenu) {
+      camera.position.set(Math.sin(elapsed * 0.28) * 1.4, 2.05, -5.8);
+      camera.rotation.y = Math.PI + Math.sin(elapsed * 0.28) * 0.16;
+      camera.rotation.x = -0.06;
+      return;
+    }
     const lerpFactor = 1 - Math.exp(-12 * dt);
     currentYaw += (targetYaw - currentYaw) * lerpFactor;
     currentPitch += (targetPitch - currentPitch) * lerpFactor;

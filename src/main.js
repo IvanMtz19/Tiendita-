@@ -23,6 +23,21 @@ import {
   unlockAudio,
 } from './audio.js';
 
+const startScreen = document.getElementById('start-screen');
+const startSaveInfo = document.getElementById('start-save-info');
+const startMainBtns = document.getElementById('start-main-btns');
+const playGameBtn = document.getElementById('play-game-btn');
+const startOptionsBtn = document.getElementById('start-options-btn');
+const startOptionsPanel = document.getElementById('start-options-panel');
+const optMusicBtn = document.getElementById('opt-music-btn');
+const optVoiceBtn = document.getElementById('opt-voice-btn');
+const optProfanityBtn = document.getElementById('opt-profanity-btn');
+const optBrightnessRange = document.getElementById('opt-brightness-range');
+const optResetBtn = document.getElementById('opt-reset-btn');
+const optBackBtn = document.getElementById('opt-back-btn');
+const exitMenuBtn = document.getElementById('exit-menu-btn');
+const hudEl = document.getElementById('hud');
+
 const canvas = document.getElementById('game-canvas');
 const crosshairEl = document.getElementById('crosshair');
 const pesosDisplay = document.getElementById('pesos-display');
@@ -155,6 +170,14 @@ function updateHUD() {
   musicLabel.textContent = `Música: ${gameState.musicEnabled ? 'SÍ' : 'NO'}`;
   const vLabels = { system: 'Mexicana', retro: 'Retro', off: 'NO' };
   voiceLabel.textContent = `Voz: ${vLabels[gameState.voiceMode] || 'Mexicana'}`;
+  optMusicBtn.textContent = gameState.musicEnabled ? 'SÍ' : 'NO';
+  optVoiceBtn.textContent = vLabels[gameState.voiceMode] || 'Mexicana';
+  optProfanityBtn.textContent = gameState.groserias ? 'SÍ' : 'NO';
+  optBrightnessRange.value = String(gameState.brightness);
+  startSaveInfo.textContent = gameState.despachados > 0 || gameState.pesos > 0
+    ? `Partida guardada: $${gameState.pesos} • ${gameState.despachados} ventas`
+    : '¡Bienvenido a tu tiendita de la esquina!';
+  playGameBtn.textContent = gameState.despachados > 0 ? '▶ Continuar' : '▶ Jugar';
   setMusicEnabled(gameState.musicEnabled);
   setVoiceMode(gameState.voiceMode);
   shopOpenLabel.textContent = gameState.shopOpen ? 'Abierta' : 'Cerrada';
@@ -167,6 +190,94 @@ function updateHUD() {
   colonia.syncSecrets(gameState.secretsFound);
   setSobrinoVisible(gameState.sobrinoHired);
 }
+
+// Start Menu & Entry / Exit Animations
+let inStartMenu = true;
+
+function enterGameFromMenu() {
+  if (!inStartMenu) return;
+  unlockAudio();
+  playShutterSound();
+  startScreen.classList.add('is-leaving');
+  setTimeout(() => {
+    inStartMenu = false;
+    startScreen.classList.add('hidden');
+    startScreen.classList.remove('is-leaving');
+    setCameraMode('counter');
+    hudEl.classList.remove('is-hidden');
+  }, 420);
+}
+
+function exitGameToMenu() {
+  if (inStartMenu) return;
+  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+    document.exitPointerLock();
+  }
+  playShutterSound();
+  moreDrawer.classList.add('hidden');
+  speechBubble.classList.add('hidden');
+  hudEl.classList.add('is-hidden');
+  inStartMenu = true;
+  startScreen.classList.remove('hidden');
+  startScreen.classList.add('is-leaving');
+  requestAnimationFrame(() => {
+    startScreen.classList.remove('is-leaving');
+  });
+}
+
+playGameBtn.addEventListener('click', enterGameFromMenu);
+exitMenuBtn.addEventListener('click', exitGameToMenu);
+
+startOptionsBtn.addEventListener('click', () => {
+  startMainBtns.classList.add('hidden');
+  startOptionsPanel.classList.remove('hidden');
+});
+
+optBackBtn.addEventListener('click', () => {
+  startOptionsPanel.classList.add('hidden');
+  startMainBtns.classList.remove('hidden');
+});
+
+optMusicBtn.addEventListener('click', () => {
+  gameState.musicEnabled = !gameState.musicEnabled;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+optVoiceBtn.addEventListener('click', () => {
+  const order = ['system', 'retro', 'off'];
+  const idx = order.indexOf(gameState.voiceMode);
+  gameState.voiceMode = order[(idx + 1) % order.length];
+  saveGameState(gameState);
+  updateHUD();
+});
+
+optProfanityBtn.addEventListener('click', () => {
+  gameState.groserias = !gameState.groserias;
+  saveGameState(gameState);
+  updateHUD();
+});
+
+optBrightnessRange.addEventListener('input', () => {
+  gameState.brightness = Number(optBrightnessRange.value);
+  updateBrightnessUI();
+  saveGameState(gameState);
+});
+
+let resetArmed = false;
+optResetBtn.addEventListener('click', () => {
+  if (!resetArmed) {
+    resetArmed = true;
+    optResetBtn.textContent = '⚠️ ¿Seguro? Toca otra vez';
+    setTimeout(() => {
+      resetArmed = false;
+      optResetBtn.textContent = '🗑️ Borrar partida';
+    }, 3000);
+    return;
+  }
+  localStorage.removeItem('tiendita_esquina_save_v1');
+  location.reload();
+});
 
 moreMenuBtn.addEventListener('click', () => {
   moreDrawer.classList.toggle('hidden');
@@ -1507,7 +1618,7 @@ function updateVecino(dt, elapsed) {
   const { share } = getShopGrowthInfo(gameState);
 
   if (!activeVecino) {
-    if (!gameState.shopOpen) return;
+    if (!gameState.shopOpen || inStartMenu) return;
     stateTimer -= dt;
     if (stateTimer <= 0) spawnNextVecino();
     return;
@@ -1730,10 +1841,12 @@ function animate() {
 
   const { share } = getShopGrowthInfo(gameState);
   const activeEvId = eventPhase === 'ACTIVE' && currentEvent ? currentEvent.id : null;
-  updateCamera(dt);
+  updateCamera(dt, inStartMenu, elapsed);
   const { phaseName, gameDay } = updateAtmosphere(elapsed, share, dt, activeEvId);
-  updateEventSystem(dt, gameDay);
-  updateRandomBarrioEvents(dt);
+  if (!inStartMenu) {
+    updateEventSystem(dt, gameDay);
+    updateRandomBarrioEvents(dt);
+  }
   if (timePhaseDisplay.textContent !== phaseName) {
     timePhaseDisplay.textContent = phaseName;
   }
